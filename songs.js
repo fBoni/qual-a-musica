@@ -29,42 +29,42 @@ const SONGS = [
     title: "Sandy & Junior",
     artist: "Imortal",
     imageUrl: "https://img.youtube.com/vi/daZmXrgEIOU/hqdefault.jpg",
-    answer: "Sandy & Junior - Imortal"
+    answer: "Imortal - Sandy & Junior"
   },
   {
     id: 2,
-    youtubeId: "Zi_XLOBDo_Y",
+    youtubeId: "fT2JO_uIEcg",
     startSeconds: 60,
-    title: "Billie Jean",
-    artist: "Michael Jackson",
-    imageUrl: "https://img.youtube.com/vi/Zi_XLOBDo_Y/hqdefault.jpg",
-    answer: "Billie Jean - Michael Jackson"
+    title: "Eva",
+    artist: "Rádio Taxi",
+    imageUrl: "https://img.youtube.com/vi/fT2JO_uIEcg/hqdefault.jpg",
+    answer: "Eva - Rádio Taxi"
   },
   {
     id: 3,
-    youtubeId: "kJQP7kiw5Fk",
+    youtubeId: "b_2Wzu0q7f4",
     startSeconds: 50,
-    title: "Despacito",
-    artist: "Luis Fonsi ft. Daddy Yankee",
-    imageUrl: "https://img.youtube.com/vi/kJQP7kiw5Fk/hqdefault.jpg",
-    answer: "Despacito - Luis Fonsi ft. Daddy Yankee"
+    title: "O Astronauta de Mármore",
+    artist: "Nenhum de Nós",
+    imageUrl: "https://img.youtube.com/vi/b_2Wzu0q7f4/hqdefault.jpg",
+    answer: "O Astronauta de Mármore - Nenhum de Nós"
   },
   {
     id: 4,
-    youtubeId: "djV11Xbc914",
+    youtubeId: "BkWJik6QjeQ",
     startSeconds: 20,
-    title: "Take On Me",
-    artist: "a-ha",
-    imageUrl: "https://img.youtube.com/vi/djV11Xbc914/hqdefault.jpg",
+    title: "Vamos para Baleia",
+    artist: "Nissim Ourfali",
+    imageUrl: "https://img.youtube.com/vi/BkWJik6QjeQ/hqdefault.jpg",
     answer: "Take On Me - a-ha"
   },
   {
     id: 5,
-    youtubeId: "hTWKbfoikeg",
+    youtubeId: "sb-2_VSsefQ",
     startSeconds: 15,
-    title: "Smells Like Teen Spirit",
-    artist: "Nirvana",
-    imageUrl: "https://img.youtube.com/vi/hTWKbfoikeg/hqdefault.jpg",
-    answer: "Smells Like Teen Spirit - Nirvana"
+    title: "Festa no Apê",
+    artist: "Latino",
+    imageUrl: "https://img.youtube.com/vi/sb-2_VSsefQ/hqdefault.jpg",
+    answer: "Festa no Apê - Latino"
   }
 ];
