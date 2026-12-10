@@ -24,12 +24,12 @@
 const SONGS = [
   {
     id: 1,
-    youtubeId: "fJ9rUzIMcZQ",
-    startSeconds: 49,
-    title: "Bohemian Rhapsody",
-    artist: "Queen",
-    imageUrl: "https://img.youtube.com/vi/fJ9rUzIMcZQ/hqdefault.jpg",
-    answer: "Bohemian Rhapsody - Queen"
+    youtubeId: "daZmXrgEIOU",
+    startSeconds: 5,
+    title: "Sandy & Junior",
+    artist: "Imortal",
+    imageUrl: "https://img.youtube.com/vi/daZmXrgEIOU/hqdefault.jpg",
+    answer: "Sandy & Junior - Imortal"
   },
   {
     id: 2,
