@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qual é a Música?</title>
+  <meta name="description" content="Quiz musical para reuniões online: ouça 15 segundos e adivinhe a música.">
+
+  <!-- Fontes (se estiver offline, o navegador usa as fontes do sistema) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+
+    <!-- ============ 1. TELA INICIAL ============ -->
+    <section id="tela-inicio" class="tela tela-centro" aria-labelledby="titulo-jogo">
+      <div class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
+      <h1 id="titulo-jogo" class="titulo" tabindex="-1">Qual é a Música?</h1>
+      <p class="subtitulo">Ouça 15 segundos e descubra qual música está tocando.</p>
+      <button id="btn-iniciar" class="btn btn-primario btn-gigante" type="button">Iniciar</button>
+    </section>
+
+    <!-- ============ 2. TELA DE CONFIGURAÇÃO ============ -->
+    <section id="tela-config" class="tela tela-centro" aria-labelledby="titulo-config" hidden>
+      <h2 id="titulo-config" class="titulo-secao" tabindex="-1">Configurar jogo</h2>
+
+      <div class="cartao">
+        <label class="campo-rotulo" for="input-quantidade">Quantidade de músicas</label>
+        <div class="campo-linha">
+          <input id="input-quantidade" class="campo-numero" type="number" inputmode="numeric" min="1" value="5">
+          <span id="texto-maximo" class="campo-dica">de 1 a 5</span>
+        </div>
+
+        <label class="campo-check">
+          <input id="check-cortina" type="checkbox" checked>
+          <span>Cobrir a imagem do vídeo para não dar spoiler</span>
+        </label>
+      </div>
+
+      <div class="acoes-linha">
+        <button id="btn-config-voltar" class="btn btn-fantasma" type="button">Voltar</button>
+        <button id="btn-comecar" class="btn btn-primario" type="button">Começar jogo</button>
+      </div>
+    </section>
+
+    <!-- ============ 3. TELA DE RODADA (PERGUNTA) ============ -->
+    <section id="tela-rodada" class="tela" aria-labelledby="indicador" hidden>
+      <header class="topo">
+        <span class="marca">Qual é a Música?</span>
+        <span id="indicador" class="indicador" tabindex="-1">Música 1 de 5</span>
+      </header>
+      <div class="progresso" aria-hidden="true"><span id="progresso-barra"></span></div>
+
+      <div class="rodada-grid">
+        <!-- Coluna esquerda: disco e botões de tocar -->
+        <div class="coluna-disco">
+          <div id="disco" class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
+
+          <div class="barra-tempo" aria-hidden="true"><span id="barra-tempo-preench"></span></div>
+          <p id="status-tempo" class="status" aria-live="polite">Carregando o player…</p>
+
+          <div class="acoes-play">
+            <button id="btn-play" class="btn btn-primario btn-gigante" type="button" disabled>▶ Tocar 15 segundos</button>
+            <button id="btn-replay" class="btn btn-secundario btn-gigante" type="button" hidden>↻ Tocar novamente</button>
+          </div>
+        </div>
+
+        <!-- Coluna direita: player do YouTube (sempre visível) e ponto de início -->
+        <div class="coluna-player">
+          <div id="player-caixa" class="player-caixa">
+            <div id="player-yt"></div>
+            <div id="cortina" class="cortina" aria-hidden="true">
+              <span>🎧 Ouça com atenção</span>
+            </div>
+          </div>
+
+          <div class="inicio-controle">
+            <label for="input-inicio">Começar em (segundos)</label>
+            <div class="inicio-linha">
+              <button id="btn-inicio-menos" class="btn-mini" type="button" aria-label="Voltar 5 segundos">−5</button>
+              <input id="input-inicio" type="number" inputmode="numeric" min="0" value="0">
+              <button id="btn-inicio-mais" class="btn-mini" type="button" aria-label="Avançar 5 segundos">+5</button>
+              <span id="inicio-formatado" class="inicio-formatado">0:00</span>
+            </div>
+          </div>
+
+          <p id="erro-player" class="erro" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <footer class="rodape-acoes">
+        <button id="btn-revelar" class="btn btn-destaque" type="button">Revelar resposta</button>
+        <button id="btn-pular" class="btn btn-fantasma" type="button">Pular</button>
+      </footer>
+    </section>
+
+    <!-- ============ 4. TELA DE RESPOSTA ============ -->
+    <section id="tela-resposta" class="tela" aria-labelledby="resposta-titulo" hidden>
+      <header class="topo">
+        <span class="marca">Qual é a Música?</span>
+        <span id="indicador-resposta" class="indicador">Música 1 de 5</span>
+      </header>
+      <div class="progresso" aria-hidden="true"><span id="progresso-barra-resposta"></span></div>
+
+      <div class="resposta-grid">
+        <div class="capa-caixa">
+          <img id="resposta-imagem" class="capa" alt="" src="">
+        </div>
+        <div class="resposta-texto">
+          <h2 id="resposta-titulo" class="resposta-titulo" tabindex="-1">Título</h2>
+          <p id="resposta-artista" class="resposta-artista">Artista</p>
+        </div>
+      </div>
+
+      <footer class="rodape-acoes">
+        <button id="btn-proxima" class="btn btn-primario" type="button">Próxima música</button>
+      </footer>
+    </section>
+
+    <!-- ============ 5. TELA FINAL ============ -->
+    <section id="tela-fim" class="tela tela-centro" aria-labelledby="titulo-fim" hidden>
+      <h2 id="titulo-fim" class="titulo" tabindex="-1">Fim!</h2>
+      <p id="fim-resumo" class="subtitulo">Obrigado por jogar.</p>
+      <button id="btn-jogar-novamente" class="btn btn-primario btn-gigante" type="button">Jogar novamente</button>
+    </section>
+
+  </main>
+
+  <!-- Lista de músicas (variável global SONGS) -->
+  <script src="songs.js"></script>
+  <!-- Lógica do jogo -->
+  <script src="app.js"></script>
+</body>
+</html>

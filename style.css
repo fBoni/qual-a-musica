@@ -1,0 +1,491 @@
+/* ==========================================================
+   style.css — "Qual é a Música?"
+   Tema escuro, tipografia grande (boa para tela compartilhada),
+   responsivo para desktop e celular.
+   O elemento de destaque do visual é o disco de vinil, que gira
+   enquanto o trecho da música está tocando.
+   ========================================================== */
+
+/* ---------- Variáveis de cor e tipografia ---------- */
+:root {
+  --fundo: #15111f;
+  --superficie: #211b33;
+  --borda: #3a3057;
+  --texto: #f6f2ff;
+  --texto-suave: #b9afd6;
+  --acento: #ff5fa2;        /* rosa: ação principal */
+  --acento-hover: #ff7ab3;
+  --destaque: #ffc857;      /* âmbar: tempo e revelar resposta */
+  --erro-fundo: #3d1b27;
+  --erro-texto: #ffc2cf;
+
+  --fonte-titulo: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --fonte-texto: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --duracao: 15s; /* sobrescrita via JS com o valor real */
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--fonte-texto);
+  font-size: clamp(1.1rem, 0.9rem + 0.6vw, 1.5rem);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* O atributo hidden sempre vence o display definido nas classes */
+[hidden] { display: none !important; }
+
+#app { min-height: 100vh; min-height: 100dvh; }
+
+/* ---------- Telas ---------- */
+.tela {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 48px);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.tela-centro {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+/* Animação simples de entrada quando a tela é trocada */
+.tela.ativa { animation: entrar 0.45s ease-out both; }
+
+@keyframes entrar {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Foco programático nos títulos não precisa de contorno */
+.tela [tabindex="-1"]:focus { outline: none; }
+
+/* ---------- Tipografia ---------- */
+.titulo {
+  font-family: var(--fonte-titulo);
+  font-weight: 800;
+  font-size: clamp(3rem, 10vw, 8rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+.titulo-secao {
+  font-family: var(--fonte-titulo);
+  font-weight: 800;
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.subtitulo {
+  margin: 0;
+  max-width: 28ch;
+  color: var(--texto-suave);
+  font-size: clamp(1.25rem, 2.4vw, 1.9rem);
+}
+
+/* ---------- Disco de vinil ---------- */
+.disco {
+  --tam: clamp(150px, 22vw, 240px);
+  width: var(--tam);
+  height: var(--tam);
+  border-radius: 50%;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  /* Sulcos do disco */
+  background: repeating-radial-gradient(circle at center, #0d0a14 0 3px, #1b1530 3px 5px);
+  box-shadow: 0 0 0 3px #2a2342, 0 24px 48px rgba(0, 0, 0, 0.45);
+}
+
+.disco-grande { --tam: clamp(180px, 28vw, 300px); }
+
+/* Reflexo de luz sobre o disco */
+.disco::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg,
+    transparent 0 18%, rgba(255, 255, 255, 0.09) 25%, transparent 32% 68%,
+    rgba(255, 255, 255, 0.09) 75%, transparent 82%);
+}
+
+/* Rótulo central */
+.disco-rotulo {
+  width: 36%;
+  height: 36%;
+  border-radius: 50%;
+  background: var(--acento);
+  color: #1a0f1e;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--tam) * 0.16);
+  font-weight: 800;
+  position: relative;
+  box-shadow: inset 0 0 0 4px rgba(26, 15, 30, 0.15);
+}
+
+/* Furo central do disco */
+.disco-rotulo::after {
+  content: "";
+  position: absolute;
+  width: 12%;
+  height: 12%;
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 50%;
+  background: var(--fundo);
+  top: 12%;
+  right: 12%;
+}
+
+.disco.tocando { animation: girar 2.4s linear infinite; }
+
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ---------- Botões ---------- */
+.btn {
+  font: inherit;
+  font-weight: 700;
+  font-size: clamp(1.15rem, 1.4vw + 0.7rem, 1.6rem);
+  min-height: 64px;
+  padding: 0 36px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  color: var(--texto);
+  background: transparent;
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.btn:hover:not(:disabled) { transform: translateY(-2px); }
+.btn:active:not(:disabled) { transform: translateY(0); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn:focus-visible,
+.btn-mini:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--destaque);
+  outline-offset: 3px;
+}
+
+.btn-primario { background: var(--acento); color: #1a0f1e; }
+.btn-primario:hover:not(:disabled) { background: var(--acento-hover); }
+
+.btn-secundario { border-color: var(--acento); color: var(--texto); }
+.btn-secundario:hover:not(:disabled) { background: rgba(255, 95, 162, 0.14); }
+
+.btn-destaque { background: var(--destaque); color: #241a05; }
+.btn-destaque:hover:not(:disabled) { background: #ffd57a; }
+
+.btn-fantasma { border-color: var(--borda); color: var(--texto-suave); }
+.btn-fantasma:hover:not(:disabled) { border-color: var(--texto-suave); color: var(--texto); }
+
+.btn-gigante {
+  min-height: 84px;
+  font-size: clamp(1.4rem, 2.2vw + 0.6rem, 2rem);
+  padding: 0 48px;
+  width: 100%;
+  max-width: 460px;
+}
+
+/* ---------- Tela de configuração ---------- */
+.cartao {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 24px;
+  padding: clamp(24px, 4vw, 44px);
+  width: min(560px, 100%);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.campo-rotulo { font-weight: 700; font-size: 1.25em; }
+
+.campo-linha { display: flex; align-items: center; gap: 20px; margin-top: 10px; }
+
+.campo-numero,
+.inicio-linha input {
+  font: inherit;
+  font-weight: 700;
+  color: var(--texto);
+  background: var(--fundo);
+  border: 2px solid var(--borda);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.campo-numero { font-size: 2.2rem; width: 5.5ch; padding: 8px 12px; }
+
+.campo-dica { color: var(--texto-suave); }
+
+.campo-check {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  line-height: 1.3;
+}
+
+.campo-check input {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  accent-color: var(--acento);
+}
+
+.acoes-linha { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+
+/* ---------- Cabeçalho e progresso (rodada e resposta) ---------- */
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.marca { font-family: var(--fonte-titulo); font-weight: 700; font-size: 1.3em; }
+
+.indicador {
+  font-weight: 700;
+  font-size: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+
+.progresso {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--superficie);
+  overflow: hidden;
+}
+
+.progresso span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--acento);
+  transition: width 0.4s ease;
+}
+
+/* ---------- Tela de rodada ---------- */
+.rodada-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: center;
+  flex: 1;
+}
+
+.coluna-disco,
+.coluna-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.acoes-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+/* Barra de tempo do trecho de 15s */
+.barra-tempo {
+  width: min(460px, 100%);
+  height: 10px;
+  border-radius: 99px;
+  background: var(--superficie);
+  overflow: hidden;
+}
+
+.barra-tempo span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--destaque);
+}
+
+.barra-tempo span.rodando { animation: encher var(--duracao) linear forwards; }
+
+@keyframes encher { to { width: 100%; } }
+
+.status {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Player do YouTube: sempre visível (exigência do YouTube) */
+.player-caixa {
+  position: relative;
+  width: min(440px, 100%);
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--borda);
+}
+
+.player-caixa iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Cortina opcional sobre o vídeo (evita revelar título/clipe) */
+.cortina {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: var(--superficie);
+  color: var(--texto-suave);
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  font-size: 1.5rem;
+  pointer-events: none; /* os controles do player continuam acessíveis por baixo */
+}
+
+.player-caixa.sem-cortina .cortina { display: none; }
+
+/* Controle do ponto de início */
+.inicio-controle {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--texto-suave);
+}
+
+.inicio-linha { display: flex; align-items: center; gap: 10px; }
+
+.inicio-linha input { width: 6ch; font-size: 1.4rem; padding: 8px 6px; }
+
+.btn-mini {
+  font: inherit;
+  font-weight: 700;
+  min-width: 56px;
+  min-height: 52px;
+  border-radius: 12px;
+  border: 2px solid var(--borda);
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.btn-mini:hover { border-color: var(--texto-suave); }
+
+.inicio-formatado {
+  margin-left: 6px;
+  font-weight: 700;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.erro {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--erro-fundo);
+  color: var(--erro-texto);
+  width: min(440px, 100%);
+  font-size: 0.9em;
+}
+
+.rodape-acoes {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+/* ---------- Tela de resposta ---------- */
+.resposta-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+  flex: 1;
+}
+
+.capa-caixa {
+  width: min(460px, 100%);
+  background: #000;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+}
+
+.capa {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+}
+
+.resposta-titulo {
+  font-family: var(--fonte-titulo);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 6.5vw, 5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+
+.resposta-artista {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: clamp(1.4rem, 3.2vw, 2.4rem);
+}
+
+/* ---------- Telas largas (desktop / tela compartilhada) ---------- */
+@media (min-width: 900px) {
+  .rodada-grid { grid-template-columns: 1fr 1fr; gap: 56px; }
+  .resposta-grid {
+    grid-template-columns: minmax(0, 460px) 1fr;
+    justify-items: start;
+    text-align: left;
+    gap: 56px;
+  }
+}
+
+/* ---------- Respeita quem prefere menos movimento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
