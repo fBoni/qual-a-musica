@@ -2,39 +2,35 @@
    app.js — Lógica do jogo "Qual é a Música?"
 
    Fluxo: início → configuração → rodada → resposta → (próxima
-   rodada ... ) → fim. A navegação só avança por clique.
+   rodada ...) → fim. A navegação só avança por clique.
 
-   O áudio vem do player oficial do YouTube (IFrame Player API).
-   Nada é baixado nem extraído: o player fica visível na tela.
+   As músicas tocam NA ORDEM de songs.js.
+   O áudio vem das prévias oficiais do iTunes (cerca de 30s),
+   tocadas do início ao fim, sem corte nem ponto de partida.
    ========================================================== */
 (function () {
   'use strict';
 
-  /* ---------- Configurações do jogo ---------- */
-  var DURACAO_SEGUNDOS = 15;   // tempo que cada trecho toca antes de pausar
-  var SALTO_INICIO = 5;        // botões −5 / +5 do ponto de início
-  var ESPERA_FALLBACK_MS = 3000; // se o play não começar, tenta de novo
+  /* ---------- Configurações ---------- */
+  var PAIS_ITUNES = 'br';       // loja do iTunes usada na busca (br, us, pt...)
+  var TEMPO_LIMITE_BUSCA = 8000; // ms de espera pela resposta do iTunes
 
   /* ---------- Estado ---------- */
   var estado = {
-    musicas: [],          // músicas sorteadas para esta partida
-    indice: 0,            // posição da música atual
-    usarCortina: true,    // cobrir o vídeo durante a pergunta?
-    jaTocou: false,       // já tocou nesta rodada? (mostra "Tocar novamente")
-    inicioAtual: 0,       // segundo de início escolhido para a rodada
-    aguardandoPlay: false,// clicou em tocar e espera o YouTube começar
-    tocando: false,       // o trecho de 15s está em andamento
-    temporizador: null,   // setTimeout que pausa o vídeo
-    intervalo: null,      // setInterval do contador regressivo
-    fallback: null        // setTimeout de segurança
+    musicas: [],       // músicas desta partida (na ordem do songs.js)
+    indice: 0,         // posição da música atual
+    jaTocou: false,    // já tocou nesta rodada? (mostra "Tocar novamente")
+    pronta: false,     // prévia carregada e pronta para tocar
+    rodadaId: 0,       // identifica a rodada atual (evita respostas atrasadas)
+    infoAtual: null    // { previewUrl, imagem } da rodada atual
   };
 
-  var player = null;         // objeto YT.Player
-  var playerPronto = false;  // true quando o player carregou
-  var rodadaPendente = false;// rodada começou antes de o player ficar pronto
+  var cacheMusicas = {}; // id da música -> Promise com { previewUrl, imagem }
 
   /* ---------- Atalhos para elementos ---------- */
   function $(id) { return document.getElementById(id); }
+
+  var audio = $('audio');
 
   var telas = {
     inicio: $('tela-inicio'),
@@ -47,7 +43,6 @@
   var el = {
     inputQuantidade: $('input-quantidade'),
     textoMaximo: $('texto-maximo'),
-    checkCortina: $('check-cortina'),
     indicador: $('indicador'),
     indicadorResposta: $('indicador-resposta'),
     progressoBarra: $('progresso-barra'),
@@ -57,10 +52,9 @@
     status: $('status-tempo'),
     btnPlay: $('btn-play'),
     btnReplay: $('btn-replay'),
-    playerCaixa: $('player-caixa'),
-    inputInicio: $('input-inicio'),
-    inicioFormatado: $('inicio-formatado'),
-    erro: $('erro-player'),
+    erro: $('erro-audio'),
+    capaCaixa: $('capa-caixa'),
+    respostaGrid: document.querySelector('.resposta-grid'),
     respostaImagem: $('resposta-imagem'),
     respostaTitulo: $('resposta-titulo'),
     respostaArtista: $('resposta-artista'),
@@ -68,31 +62,9 @@
     fimResumo: $('fim-resumo')
   };
 
-  // Deixa o CSS saber a duração real da barra de tempo
-  document.documentElement.style.setProperty('--duracao', DURACAO_SEGUNDOS + 's');
-
   /* ==========================================================
      Utilitários
      ========================================================== */
-
-  /** Embaralha uma cópia do array (Fisher-Yates). */
-  function embaralhar(lista) {
-    var copia = lista.slice();
-    for (var i = copia.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = copia[i];
-      copia[i] = copia[j];
-      copia[j] = tmp;
-    }
-    return copia;
-  }
-
-  /** Converte segundos em "m:ss". */
-  function formatarTempo(segundos) {
-    var m = Math.floor(segundos / 60);
-    var s = segundos % 60;
-    return m + ':' + (s < 10 ? '0' : '') + s;
-  }
 
   /** Mostra uma tela e esconde as outras. */
   function mostrarTela(nome) {
@@ -113,203 +85,179 @@
     el.erro.hidden = false;
   }
 
-  /* ==========================================================
-     YouTube IFrame Player API
-     ========================================================== */
-
-  /** Carrega o script oficial da API do YouTube. */
-  function carregarApiYouTube() {
-    var script = document.createElement('script');
-    script.src = 'https://www.youtube.com/iframe_api';
-    script.onerror = function () {
-      el.status.textContent = 'Não foi possível carregar o YouTube. Verifique sua conexão.';
-    };
-    document.head.appendChild(script);
+  /** Minúsculas e sem acentos, para comparar textos. */
+  function normalizar(texto) {
+    return String(texto || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
   }
 
-  // A API do YouTube chama esta função global quando termina de carregar
-  window.onYouTubeIframeAPIReady = function () {
-    var opcoes = {
-      width: '100%',
-      height: '100%',
-      playerVars: {
-        playsinline: 1,        // toca dentro da página no celular
-        rel: 0,                // sem vídeos relacionados de outros canais
-        modestbranding: 1,
-        iv_load_policy: 3,     // sem anotações
-        fs: 0                  // sem tela cheia (o jogo já é tela cheia)
-      },
-      events: {
-        onReady: aoPlayerPronto,
-        onStateChange: aoMudarEstado,
-        onError: aoOcorrerErro
+  /* ==========================================================
+     Busca da prévia no iTunes
+     ========================================================== */
+
+  /**
+   * Chamada JSONP: carrega a URL como <script> e recebe o resultado por
+   * uma função de retorno. A API do iTunes oferece esse modo (parâmetro
+   * "callback"), que funciona em qualquer página, inclusive file://.
+   */
+  var contadorJsonp = 0;
+  function jsonp(url) {
+    return new Promise(function (resolver, rejeitar) {
+      var nome = '__itunes_cb_' + (++contadorJsonp) + '_' + Date.now();
+      var script = document.createElement('script');
+
+      var timer = setTimeout(function () {
+        limpar();
+        rejeitar(new Error('tempo-esgotado'));
+      }, TEMPO_LIMITE_BUSCA);
+
+      function limpar() {
+        clearTimeout(timer);
+        delete window[nome];
+        if (script.parentNode) { script.parentNode.removeChild(script); }
       }
-    };
-    // O parâmetro "origin" só é válido em http(s)
-    if (location.protocol === 'http:' || location.protocol === 'https:') {
-      opcoes.playerVars.origin = location.origin;
-    }
-    player = new YT.Player('player-yt', opcoes);
-  };
 
-  /** O player terminou de carregar. */
-  function aoPlayerPronto() {
-    playerPronto = true;
-    if (rodadaPendente) {
-      rodadaPendente = false;
-      prepararVideoDaRodada();
-    }
-  }
-
-  /** Reage às mudanças de estado do player (tocando, pausado...). */
-  function aoMudarEstado(evento) {
-    var E = YT.PlayerState;
-    if (evento.data === E.PLAYING && estado.aguardandoPlay) {
-      // O áudio realmente começou: agora sim contamos os 15 segundos
-      iniciarContagem();
-    } else if ((evento.data === E.PAUSED || evento.data === E.ENDED) && estado.tocando) {
-      // Alguém pausou pelo controle do próprio YouTube
-      finalizarTrecho();
-    }
-  }
-
-  /** Erros do player (vídeo removido, embed bloqueado etc.). */
-  function aoOcorrerErro(evento) {
-    pararTudo(false);
-    mostrarErro(
-      'Este vídeo não pôde ser reproduzido (código ' + evento.data + '). ' +
-      'Use "Pular" ou troque o youtubeId dessa música em songs.js.'
-    );
-    el.status.textContent = 'Erro no vídeo';
-  }
-
-  /** Deixa o vídeo da rodada atual pronto (sem tocar). */
-  function prepararVideoDaRodada() {
-    var musica = estado.musicas[estado.indice];
-    player.cueVideoById({
-      videoId: musica.youtubeId,
-      startSeconds: estado.inicioAtual
+      window[nome] = function (dados) { limpar(); resolver(dados); };
+      script.onerror = function () { limpar(); rejeitar(new Error('rede')); };
+      script.src = url + (url.indexOf('?') > -1 ? '&' : '?') + 'callback=' + nome;
+      document.head.appendChild(script);
     });
-    habilitarBotoesPlay(true);
-    el.status.textContent = 'Pronto para tocar';
+  }
+
+  /** Escolhe, entre os resultados do iTunes, o que mais combina com a música. */
+  function escolherResultado(resultados, musica) {
+    var tituloBusca = normalizar(musica.title);
+    // Usa só o primeiro artista (ex.: "Luis Fonsi ft. Daddy Yankee" → "Luis Fonsi")
+    var artistaBusca = normalizar(musica.artist.split(/\s+(?:ft\.?|feat\.?|&|x)\s+|,/i)[0]).trim();
+    var palavrasRuins = ['live', 'ao vivo', 'karaoke', 'tribute', 'cover', 'instrumental', 'remix', 'version'];
+
+    var melhor = null;
+    var melhorPontos = -Infinity;
+
+    resultados.forEach(function (r) {
+      if (!r.previewUrl) { return; } // sem prévia, não serve
+      var nome = normalizar(r.trackName);
+      var artista = normalizar(r.artistName);
+      var pontos = 0;
+
+      if (nome.indexOf(tituloBusca) > -1) { pontos += 2; }
+      if (artista.indexOf(artistaBusca) > -1) { pontos += 2; }
+
+      // Penaliza versões ao vivo, covers etc., a não ser que estejam no título buscado
+      palavrasRuins.forEach(function (p) {
+        if (nome.indexOf(p) > -1 && tituloBusca.indexOf(p) === -1) { pontos -= 3; }
+      });
+
+      if (pontos > melhorPontos) { melhor = r; melhorPontos = pontos; }
+    });
+
+    return melhor;
+  }
+
+  /**
+   * Descobre a prévia e a imagem de uma música.
+   * Prioridade: previewUrl direto > itunesId > busca por título + artista.
+   * O resultado fica em cache para não repetir a busca.
+   */
+  function resolverMusica(musica) {
+    if (cacheMusicas[musica.id]) { return cacheMusicas[musica.id]; }
+
+    var promessa = Promise.resolve().then(function () {
+      // 1) Endereço de áudio informado manualmente
+      if (musica.previewUrl) {
+        return { previewUrl: musica.previewUrl, imagem: musica.imageUrl || '' };
+      }
+
+      // 2) Busca no iTunes (por id da faixa ou por título + artista)
+      var url;
+      if (musica.itunesId) {
+        url = 'https://itunes.apple.com/lookup?id=' + encodeURIComponent(musica.itunesId) +
+              '&country=' + PAIS_ITUNES;
+      } else {
+        url = 'https://itunes.apple.com/search?term=' +
+              encodeURIComponent(musica.title + ' ' + musica.artist) +
+              '&media=music&entity=song&limit=10&country=' + PAIS_ITUNES;
+      }
+
+      return jsonp(url).then(function (dados) {
+        var resultado = escolherResultado(dados.results || [], musica);
+        if (!resultado) { throw new Error('sem-previa'); }
+        // A capa vem em 100x100; trocamos o tamanho para 600x600
+        var capaItunes = (resultado.artworkUrl100 || '').replace('100x100', '600x600');
+        return {
+          previewUrl: resultado.previewUrl,
+          imagem: musica.imageUrl || capaItunes
+        };
+      });
+    });
+
+    cacheMusicas[musica.id] = promessa;
+    // Se falhar, não guarda no cache (permite tentar de novo depois)
+    promessa.catch(function () { delete cacheMusicas[musica.id]; });
+    return promessa;
   }
 
   /* ==========================================================
-     Reprodução do trecho de 15 segundos
+     Reprodução da prévia
      ========================================================== */
 
-  /** Habilita ou desabilita os botões de tocar. */
-  function habilitarBotoesPlay(habilitado) {
-    el.btnPlay.disabled = !habilitado;
-    el.btnReplay.disabled = !habilitado;
+  /** Para o áudio e zera a interface do player. */
+  function pararAudio() {
+    audio.pause();
+    el.disco.classList.remove('tocando');
+    el.barraTempo.style.width = '0%';
   }
 
-  /** Cancela todos os timers pendentes. */
-  function limparTemporizadores() {
-    clearTimeout(estado.temporizador);
-    clearInterval(estado.intervalo);
-    clearTimeout(estado.fallback);
-    estado.temporizador = null;
-    estado.intervalo = null;
-    estado.fallback = null;
-  }
-
-  /** Reinicia a animação da barra de tempo. */
-  function reiniciarBarra() {
-    el.barraTempo.classList.remove('rodando');
-    void el.barraTempo.offsetWidth; // força o navegador a reiniciar a animação
-    el.barraTempo.classList.add('rodando');
-  }
-
-  /** Clique em "Tocar" ou "Tocar novamente". */
+  /** Clique em "Tocar" ou "Tocar novamente": toca a prévia do começo. */
   function tocar() {
-    if (!playerPronto) { return; }
-
-    limparTemporizadores();
+    if (!estado.pronta) { return; }
     el.erro.hidden = true;
 
     estado.jaTocou = true;
-    estado.aguardandoPlay = true;
-    estado.tocando = false;
-
     // Depois do primeiro play, troca o botão grande por "Tocar novamente"
     el.btnPlay.hidden = true;
     el.btnReplay.hidden = false;
 
-    el.status.textContent = 'Carregando trecho…';
-
-    // Vai até o ponto de início escolhido e toca
-    player.seekTo(estado.inicioAtual, true);
-    player.playVideo();
-
-    // Segurança: se o YouTube não começar em alguns segundos, recarrega o vídeo
-    estado.fallback = setTimeout(function () {
-      if (estado.aguardandoPlay) {
-        player.loadVideoById({
-          videoId: estado.musicas[estado.indice].youtubeId,
-          startSeconds: estado.inicioAtual
-        });
-      }
-    }, ESPERA_FALLBACK_MS);
+    audio.currentTime = 0;
+    var tentativa = audio.play();
+    if (tentativa && tentativa.catch) {
+      tentativa.catch(function () {
+        mostrarErro('O navegador não deixou tocar o áudio. Clique em "Tocar novamente".');
+      });
+    }
   }
 
-  /** O áudio começou: liga o cronômetro de 15s e as animações. */
-  function iniciarContagem() {
-    limparTemporizadores();
-    estado.aguardandoPlay = false;
-    estado.tocando = true;
-
+  // O áudio realmente começou a tocar
+  audio.addEventListener('playing', function () {
     el.disco.classList.add('tocando');
-    reiniciarBarra();
+  });
 
-    var fim = performance.now() + DURACAO_SEGUNDOS * 1000;
-    function atualizarTexto() {
-      var restante = Math.max(0, Math.ceil((fim - performance.now()) / 1000));
-      el.status.textContent = 'Tocando… ' + restante + 's';
-    }
-    atualizarTexto();
-    estado.intervalo = setInterval(atualizarTexto, 250);
+  // Atualiza a barra de tempo e o texto enquanto toca
+  audio.addEventListener('timeupdate', function () {
+    if (!audio.duration) { return; }
+    var restante = Math.max(0, Math.ceil(audio.duration - audio.currentTime));
+    el.barraTempo.style.width = (audio.currentTime / audio.duration * 100) + '%';
+    el.status.textContent = 'Tocando… ' + restante + 's';
+  });
 
-    // Pausa automaticamente depois de 15 segundos
-    estado.temporizador = setTimeout(function () {
-      player.pauseVideo();
-      finalizarTrecho();
-    }, DURACAO_SEGUNDOS * 1000);
-  }
-
-  /** O trecho acabou (ou foi pausado): atualiza a interface. */
-  function finalizarTrecho() {
-    limparTemporizadores();
-    estado.tocando = false;
-    estado.aguardandoPlay = false;
+  // A prévia terminou sozinha
+  audio.addEventListener('ended', function () {
     el.disco.classList.remove('tocando');
-    el.status.textContent = 'Trecho encerrado. Toque de novo ou revele a resposta.';
-  }
+    el.barraTempo.style.width = '100%';
+    el.status.textContent = 'Prévia encerrada. Toque de novo ou revele a resposta.';
+  });
 
-  /** Para tudo (opcionalmente pausando o vídeo). */
-  function pararTudo(pausarPlayer) {
-    limparTemporizadores();
-    estado.aguardandoPlay = false;
-    estado.tocando = false;
-    el.disco.classList.remove('tocando');
-    el.barraTempo.classList.remove('rodando');
-    if (pausarPlayer && playerPronto) {
-      try { player.pauseVideo(); } catch (e) { /* sem problema */ }
-    }
-  }
-
-  /* ==========================================================
-     Ponto de início da música
-     ========================================================== */
-
-  /** Define o segundo de início e atualiza os campos. */
-  function definirInicio(segundos) {
-    var valor = parseInt(segundos, 10);
-    if (isNaN(valor) || valor < 0) { valor = 0; }
-    estado.inicioAtual = valor;
-    el.inputInicio.value = valor;
-    el.inicioFormatado.textContent = formatarTempo(valor);
-  }
+  // Erro ao carregar ou tocar o arquivo de áudio
+  audio.addEventListener('error', function () {
+    if (!audio.getAttribute('src')) { return; }
+    estado.pronta = false;
+    el.btnPlay.disabled = true;
+    el.btnReplay.disabled = true;
+    el.status.textContent = 'Erro no áudio';
+    mostrarErro('Não consegui carregar o áudio desta música. Use "Pular" ou ajuste a música em songs.js.');
+  });
 
   /* ==========================================================
      Fluxo do jogo
@@ -324,54 +272,71 @@
     mostrarTela('config');
   }
 
-  /** Sorteia as músicas e começa a primeira rodada. */
+  /** Começa o jogo com as primeiras N músicas, na ordem do arquivo. */
   function comecarJogo() {
     var total = SONGS.length;
     var quantidade = parseInt(el.inputQuantidade.value, 10);
     if (isNaN(quantidade) || quantidade < 1) { quantidade = 1; }
     if (quantidade > total) { quantidade = total; }
 
-    estado.musicas = embaralhar(SONGS).slice(0, quantidade);
+    estado.musicas = SONGS.slice(0, quantidade); // sem embaralhar
     estado.indice = 0;
-    estado.usarCortina = el.checkCortina.checked;
 
     iniciarRodada();
   }
 
-  /** Prepara a tela da rodada atual. */
+  /** Prepara a tela da rodada atual e busca a prévia. */
   function iniciarRodada() {
     var total = estado.musicas.length;
     var musica = estado.musicas[estado.indice];
+    var rodadaId = ++estado.rodadaId;
 
-    pararTudo(true);
+    pararAudio();
+    audio.removeAttribute('src');
     estado.jaTocou = false;
-    definirInicio(musica.startSeconds || 0);
+    estado.pronta = false;
+    estado.infoAtual = null;
 
-    // Indicadores "Música X de Y" e barra de progresso
+    // Indicador "Música X de Y" e barra de progresso
     el.indicador.textContent = 'Música ' + (estado.indice + 1) + ' de ' + total;
     el.progressoBarra.style.width = (estado.indice / total * 100) + '%';
 
     // Estado inicial dos botões e mensagens
     el.btnPlay.hidden = false;
+    el.btnPlay.disabled = true;
     el.btnReplay.hidden = true;
+    el.btnReplay.disabled = false;
     el.erro.hidden = true;
-    el.playerCaixa.classList.toggle('sem-cortina', !estado.usarCortina);
+    el.status.textContent = 'Buscando a prévia…';
 
     mostrarTela('rodada');
 
-    if (playerPronto) {
-      prepararVideoDaRodada();
-    } else {
-      // O player ainda está carregando: aguarda o onReady
-      rodadaPendente = true;
-      habilitarBotoesPlay(false);
-      el.status.textContent = 'Carregando o player…';
-    }
+    resolverMusica(musica).then(function (info) {
+      if (rodadaId !== estado.rodadaId) { return; } // o jogo já seguiu adiante
+      estado.infoAtual = info;
+      audio.src = info.previewUrl;
+      audio.load();
+      estado.pronta = true;
+      el.btnPlay.disabled = false;
+      el.status.textContent = 'Pronto para tocar';
+    }).catch(function (erro) {
+      if (rodadaId !== estado.rodadaId) { return; }
+      el.status.textContent = 'Prévia indisponível';
+      if (erro && erro.message === 'sem-previa') {
+        mostrarErro('Não encontrei uma prévia dessa música no iTunes. Use "Pular" ou informe o itunesId ou a previewUrl em songs.js.');
+      } else {
+        mostrarErro('Não consegui falar com o iTunes. Verifique a conexão e use "Pular" ou recarregue a página.');
+      }
+    });
+
+    // Já deixa a próxima música buscada em segundo plano
+    var proxima = estado.musicas[estado.indice + 1];
+    if (proxima) { resolverMusica(proxima).catch(function () { /* tenta de novo na vez dela */ }); }
   }
 
   /** Mostra a resposta da música atual. */
   function revelarResposta() {
-    pararTudo(true);
+    pararAudio();
 
     var total = estado.musicas.length;
     var musica = estado.musicas[estado.indice];
@@ -383,10 +348,18 @@
     el.respostaTitulo.textContent = musica.title;
     el.respostaArtista.textContent = musica.artist;
 
-    el.respostaImagem.hidden = false;
-    el.respostaImagem.alt = musica.answer || (musica.title + ' - ' + musica.artist);
-    el.respostaImagem.onerror = function () { el.respostaImagem.hidden = true; };
-    el.respostaImagem.src = musica.imageUrl;
+    // Imagem: a do songs.js ou, se vazia, a capa encontrada no iTunes
+    var imagem = musica.imageUrl || (estado.infoAtual && estado.infoAtual.imagem) || '';
+    el.capaCaixa.hidden = !imagem;
+    el.respostaGrid.classList.toggle('sem-capa', !imagem);
+    if (imagem) {
+      el.respostaImagem.alt = musica.answer || (musica.title + ' - ' + musica.artist);
+      el.respostaImagem.onerror = function () {
+        el.capaCaixa.hidden = true;
+        el.respostaGrid.classList.add('sem-capa');
+      };
+      el.respostaImagem.src = imagem;
+    }
 
     var ehUltima = estado.indice + 1 >= total;
     el.btnProxima.textContent = ehUltima ? 'Finalizar' : 'Próxima música';
@@ -396,9 +369,10 @@
 
   /** Vai para a próxima música ou para a tela final. */
   function proximaMusica() {
-    pararTudo(true);
+    pararAudio();
     if (estado.indice + 1 >= estado.musicas.length) {
       var n = estado.musicas.length;
+      estado.rodadaId++; // invalida buscas pendentes
       el.fimResumo.textContent = 'Você ouviu ' + n + (n === 1 ? ' música.' : ' músicas.');
       mostrarTela('fim');
     } else {
@@ -409,7 +383,8 @@
 
   /** Volta para a tela inicial. */
   function voltarAoInicio() {
-    pararTudo(true);
+    pararAudio();
+    estado.rodadaId++;
     mostrarTela('inicio');
   }
 
@@ -428,17 +403,6 @@
   el.btnProxima.addEventListener('click', proximaMusica);
   $('btn-jogar-novamente').addEventListener('click', voltarAoInicio);
 
-  // Ponto de início: botões −5 / +5 e digitação direta
-  $('btn-inicio-menos').addEventListener('click', function () {
-    definirInicio(estado.inicioAtual - SALTO_INICIO);
-  });
-  $('btn-inicio-mais').addEventListener('click', function () {
-    definirInicio(estado.inicioAtual + SALTO_INICIO);
-  });
-  el.inputInicio.addEventListener('change', function () {
-    definirInicio(el.inputInicio.value);
-  });
-
   /* ==========================================================
      Inicialização
      ========================================================== */
@@ -449,6 +413,5 @@
       'Nenhuma música encontrada. Adicione músicas em songs.js.';
   }
 
-  carregarApiYouTube();
   mostrarTela('inicio');
 })();

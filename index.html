@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Qual é a Música?</title>
-  <meta name="description" content="Quiz musical para reuniões online: ouça 15 segundos e adivinhe a música.">
+  <meta name="description" content="Quiz musical para reuniões online: ouça a prévia e adivinhe a música.">
 
   <!-- Fontes (se estiver offline, o navegador usa as fontes do sistema) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
     <section id="tela-inicio" class="tela tela-centro" aria-labelledby="titulo-jogo">
       <div class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
       <h1 id="titulo-jogo" class="titulo" tabindex="-1">Qual é a Música?</h1>
-      <p class="subtitulo">Ouça 15 segundos e descubra qual música está tocando.</p>
+      <p class="subtitulo">Ouça a prévia e descubra qual música está tocando.</p>
       <button id="btn-iniciar" class="btn btn-primario btn-gigante" type="button">Iniciar</button>
     </section>
 
@@ -34,11 +34,7 @@
           <input id="input-quantidade" class="campo-numero" type="number" inputmode="numeric" min="1" value="5">
           <span id="texto-maximo" class="campo-dica">de 1 a 5</span>
         </div>
-
-        <label class="campo-check">
-          <input id="check-cortina" type="checkbox" checked>
-          <span>Cobrir a imagem do vídeo para não dar spoiler</span>
-        </label>
+        <p class="campo-ajuda">As músicas tocam na ordem da lista.</p>
       </div>
 
       <div class="acoes-linha">
@@ -55,41 +51,18 @@
       </header>
       <div class="progresso" aria-hidden="true"><span id="progresso-barra"></span></div>
 
-      <div class="rodada-grid">
-        <!-- Coluna esquerda: disco e botões de tocar -->
-        <div class="coluna-disco">
-          <div id="disco" class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
+      <div class="rodada-centro">
+        <div id="disco" class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
 
-          <div class="barra-tempo" aria-hidden="true"><span id="barra-tempo-preench"></span></div>
-          <p id="status-tempo" class="status" aria-live="polite">Carregando o player…</p>
+        <div class="barra-tempo" aria-hidden="true"><span id="barra-tempo-preench"></span></div>
+        <p id="status-tempo" class="status" aria-live="polite">Buscando a prévia…</p>
 
-          <div class="acoes-play">
-            <button id="btn-play" class="btn btn-primario btn-gigante" type="button" disabled>▶ Tocar 15 segundos</button>
-            <button id="btn-replay" class="btn btn-secundario btn-gigante" type="button" hidden>↻ Tocar novamente</button>
-          </div>
+        <div class="acoes-play">
+          <button id="btn-play" class="btn btn-primario btn-gigante" type="button" disabled>▶ Tocar</button>
+          <button id="btn-replay" class="btn btn-secundario btn-gigante" type="button" hidden>↻ Tocar novamente</button>
         </div>
 
-        <!-- Coluna direita: player do YouTube (sempre visível) e ponto de início -->
-        <div class="coluna-player">
-          <div id="player-caixa" class="player-caixa">
-            <div id="player-yt"></div>
-            <div id="cortina" class="cortina" aria-hidden="true">
-              <span>🎧 Ouça com atenção</span>
-            </div>
-          </div>
-
-          <div class="inicio-controle">
-            <label for="input-inicio">Começar em (segundos)</label>
-            <div class="inicio-linha">
-              <button id="btn-inicio-menos" class="btn-mini" type="button" aria-label="Voltar 5 segundos">−5</button>
-              <input id="input-inicio" type="number" inputmode="numeric" min="0" value="0">
-              <button id="btn-inicio-mais" class="btn-mini" type="button" aria-label="Avançar 5 segundos">+5</button>
-              <span id="inicio-formatado" class="inicio-formatado">0:00</span>
-            </div>
-          </div>
-
-          <p id="erro-player" class="erro" role="alert" hidden></p>
-        </div>
+        <p id="erro-audio" class="erro" role="alert" hidden></p>
       </div>
 
       <footer class="rodape-acoes">
@@ -107,7 +80,7 @@
       <div class="progresso" aria-hidden="true"><span id="progresso-barra-resposta"></span></div>
 
       <div class="resposta-grid">
-        <div class="capa-caixa">
+        <div id="capa-caixa" class="capa-caixa">
           <img id="resposta-imagem" class="capa" alt="" src="">
         </div>
         <div class="resposta-texto">
@@ -129,6 +102,9 @@
     </section>
 
   </main>
+
+  <!-- Elemento de áudio (invisível): toca a prévia do iTunes -->
+  <audio id="audio" preload="auto"></audio>
 
   <!-- Lista de músicas (variável global SONGS) -->
   <script src="songs.js"></script>

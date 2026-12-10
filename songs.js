@@ -1,70 +1,64 @@
 /* ==========================================================
    songs.js — Lista de músicas do jogo "Qual é a Música?"
 
-   Observação: em vez de "export", usamos uma variável global
-   (const SONGS). Assim o jogo também funciona ao abrir o
-   index.html direto do computador (módulos ES não funcionam
-   com file:// por causa do CORS).
+   As músicas tocam NA ORDEM em que aparecem neste arquivo.
+
+   O áudio vem das prévias oficiais de 30 segundos do iTunes
+   (Apple). O jogo encontra a prévia sozinho usando o título
+   e o artista, então o mínimo necessário é title + artist.
+
+   Observação: usamos uma variável global (const SONGS) em vez
+   de "export" para o jogo também funcionar ao abrir o
+   index.html direto do computador.
 
    Campos de cada música:
-   - id            : número único (1, 2, 3...)
-   - youtubeId     : o código do vídeo no YouTube
-                     (youtube.com/watch?v=ESTE_CODIGO)
-   - startSeconds  : segundo do vídeo onde o trecho começa
-   - title         : nome da música (aparece só na resposta)
-   - artist        : artista ou banda (aparece só na resposta)
-   - imageUrl      : imagem exibida na resposta (capa do álbum etc.)
-   - answer        : texto completo da resposta (usado como
-                     descrição da imagem para leitores de tela)
-
-   DICA: o apresentador pode ajustar o ponto de início durante
-   o jogo; startSeconds é só o valor inicial sugerido.
+   - id        : número único (1, 2, 3...)
+   - title     : nome da música (também usado na busca no iTunes)
+   - artist    : artista ou banda (também usado na busca)
+   - answer    : texto completo da resposta
+   - imageUrl  : (opcional) imagem da resposta. Se ficar vazio
+                 (""), o jogo usa a capa do álbum do iTunes.
+   - itunesId  : (opcional) número da faixa no iTunes. Use se a
+                 busca automática pegar a versão errada.
+                 Está no link da Apple Music/iTunes, depois de "?i=".
+   - previewUrl: (opcional) endereço direto de um arquivo de áudio.
+                 Se preenchido, ignora a busca no iTunes.
    ========================================================== */
 
 const SONGS = [
   {
     id: 1,
-    youtubeId: "daZmXrgEIOU",
-    startSeconds: 5,
-    title: "Sandy & Junior",
-    artist: "Imortal",
-    imageUrl: "https://img.youtube.com/vi/daZmXrgEIOU/hqdefault.jpg",
-    answer: "Imortal - Sandy & Junior"
+    title: "Take On Me",
+    artist: "a-ha",
+    answer: "Take On Me - a-ha",
+    imageUrl: ""
   },
   {
     id: 2,
-    youtubeId: "fT2JO_uIEcg",
-    startSeconds: 60,
-    title: "Eva",
-    artist: "Rádio Taxi",
-    imageUrl: "https://img.youtube.com/vi/fT2JO_uIEcg/hqdefault.jpg",
-    answer: "Eva - Rádio Taxi"
+    title: "Billie Jean",
+    artist: "Michael Jackson",
+    answer: "Billie Jean - Michael Jackson",
+    imageUrl: ""
   },
   {
     id: 3,
-    youtubeId: "b_2Wzu0q7f4",
-    startSeconds: 50,
-    title: "O Astronauta de Mármore",
-    artist: "Nenhum de Nós",
-    imageUrl: "https://img.youtube.com/vi/b_2Wzu0q7f4/hqdefault.jpg",
-    answer: "O Astronauta de Mármore - Nenhum de Nós"
+    title: "Bohemian Rhapsody",
+    artist: "Queen",
+    answer: "Bohemian Rhapsody - Queen",
+    imageUrl: ""
   },
   {
     id: 4,
-    youtubeId: "BkWJik6QjeQ",
-    startSeconds: 20,
-    title: "Vamos para Baleia",
-    artist: "Nissim Ourfali",
-    imageUrl: "https://img.youtube.com/vi/BkWJik6QjeQ/hqdefault.jpg",
-    answer: "Take On Me - a-ha"
+    title: "Smells Like Teen Spirit",
+    artist: "Nirvana",
+    answer: "Smells Like Teen Spirit - Nirvana",
+    imageUrl: ""
   },
   {
     id: 5,
-    youtubeId: "sb-2_VSsefQ",
-    startSeconds: 15,
-    title: "Festa no Apê",
-    artist: "Latino",
-    imageUrl: "https://img.youtube.com/vi/sb-2_VSsefQ/hqdefault.jpg",
-    answer: "Festa no Apê - Latino"
+    title: "Despacito",
+    artist: "Luis Fonsi",
+    answer: "Despacito - Luis Fonsi ft. Daddy Yankee",
+    imageUrl: ""
   }
 ];

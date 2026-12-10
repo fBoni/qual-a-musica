@@ -3,7 +3,7 @@
    Tema escuro, tipografia grande (boa para tela compartilhada),
    responsivo para desktop e celular.
    O elemento de destaque do visual é o disco de vinil, que gira
-   enquanto o trecho da música está tocando.
+   enquanto a prévia está tocando.
    ========================================================== */
 
 /* ---------- Variáveis de cor e tipografia ---------- */
@@ -21,8 +21,6 @@
 
   --fonte-titulo: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
   --fonte-texto: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-
-  --duracao: 15s; /* sobrescrita via JS com o valor real */
 }
 
 /* ---------- Base ---------- */
@@ -180,7 +178,6 @@ body {
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn:focus-visible,
-.btn-mini:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--destaque);
   outline-offset: 3px;
@@ -216,17 +213,19 @@ input:focus-visible {
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 16px;
 }
 
 .campo-rotulo { font-weight: 700; font-size: 1.25em; }
 
-.campo-linha { display: flex; align-items: center; gap: 20px; margin-top: 10px; }
+.campo-linha { display: flex; align-items: center; gap: 20px; }
 
-.campo-numero,
-.inicio-linha input {
+.campo-numero {
   font: inherit;
   font-weight: 700;
+  font-size: 2.2rem;
+  width: 5.5ch;
+  padding: 8px 12px;
   color: var(--texto);
   background: var(--fundo);
   border: 2px solid var(--borda);
@@ -234,24 +233,9 @@ input:focus-visible {
   text-align: center;
 }
 
-.campo-numero { font-size: 2.2rem; width: 5.5ch; padding: 8px 12px; }
-
 .campo-dica { color: var(--texto-suave); }
 
-.campo-check {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  cursor: pointer;
-  line-height: 1.3;
-}
-
-.campo-check input {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  accent-color: var(--acento);
-}
+.campo-ajuda { margin: 0; color: var(--texto-suave); font-size: 0.9em; }
 
 .acoes-linha { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
 
@@ -287,20 +271,14 @@ input:focus-visible {
 }
 
 /* ---------- Tela de rodada ---------- */
-.rodada-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 32px;
-  align-items: center;
+.rodada-centro {
   flex: 1;
-}
-
-.coluna-disco,
-.coluna-player {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  justify-content: center;
+  gap: 22px;
+  text-align: center;
 }
 
 .acoes-play {
@@ -311,7 +289,7 @@ input:focus-visible {
   width: 100%;
 }
 
-/* Barra de tempo do trecho de 15s */
+/* Barra de tempo da prévia (atualizada pelo JS conforme o áudio toca) */
 .barra-tempo {
   width: min(460px, 100%);
   height: 10px;
@@ -325,88 +303,13 @@ input:focus-visible {
   height: 100%;
   width: 0;
   background: var(--destaque);
+  transition: width 0.25s linear;
 }
-
-.barra-tempo span.rodando { animation: encher var(--duracao) linear forwards; }
-
-@keyframes encher { to { width: 100%; } }
 
 .status {
   margin: 0;
   min-height: 1.5em;
   color: var(--texto-suave);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-/* Player do YouTube: sempre visível (exigência do YouTube) */
-.player-caixa {
-  position: relative;
-  width: min(440px, 100%);
-  aspect-ratio: 16 / 9;
-  min-height: 200px;
-  border-radius: 16px;
-  overflow: hidden;
-  background: #000;
-  border: 1px solid var(--borda);
-}
-
-.player-caixa iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-/* Cortina opcional sobre o vídeo (evita revelar título/clipe) */
-.cortina {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  background: var(--superficie);
-  color: var(--texto-suave);
-  font-family: var(--fonte-titulo);
-  font-weight: 700;
-  font-size: 1.5rem;
-  pointer-events: none; /* os controles do player continuam acessíveis por baixo */
-}
-
-.player-caixa.sem-cortina .cortina { display: none; }
-
-/* Controle do ponto de início */
-.inicio-controle {
-  width: min(440px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  color: var(--texto-suave);
-}
-
-.inicio-linha { display: flex; align-items: center; gap: 10px; }
-
-.inicio-linha input { width: 6ch; font-size: 1.4rem; padding: 8px 6px; }
-
-.btn-mini {
-  font: inherit;
-  font-weight: 700;
-  min-width: 56px;
-  min-height: 52px;
-  border-radius: 12px;
-  border: 2px solid var(--borda);
-  background: var(--superficie);
-  color: var(--texto);
-  cursor: pointer;
-}
-
-.btn-mini:hover { border-color: var(--texto-suave); }
-
-.inicio-formatado {
-  margin-left: 6px;
-  font-weight: 700;
-  color: var(--texto);
   font-variant-numeric: tabular-nums;
 }
 
@@ -416,7 +319,7 @@ input:focus-visible {
   border-radius: 12px;
   background: var(--erro-fundo);
   color: var(--erro-texto);
-  width: min(440px, 100%);
+  width: min(520px, 100%);
   font-size: 0.9em;
 }
 
@@ -441,7 +344,7 @@ input:focus-visible {
 
 .capa-caixa {
   width: min(460px, 100%);
-  background: #000;
+  background: var(--superficie);
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
@@ -450,7 +353,7 @@ input:focus-visible {
 .capa {
   display: block;
   width: 100%;
-  max-height: 420px;
+  max-height: 460px;
   object-fit: contain;
 }
 
@@ -472,13 +375,14 @@ input:focus-visible {
 
 /* ---------- Telas largas (desktop / tela compartilhada) ---------- */
 @media (min-width: 900px) {
-  .rodada-grid { grid-template-columns: 1fr 1fr; gap: 56px; }
   .resposta-grid {
     grid-template-columns: minmax(0, 460px) 1fr;
     justify-items: start;
     text-align: left;
     gap: 56px;
   }
+  /* Sem imagem: o texto ocupa a largura toda */
+  .resposta-grid.sem-capa { grid-template-columns: 1fr; justify-items: center; text-align: center; }
 }
 
 /* ---------- Respeita quem prefere menos movimento ---------- */
