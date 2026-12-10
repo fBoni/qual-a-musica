@@ -28,37 +28,37 @@
 const SONGS = [
   {
     id: 1,
-    title: "Take On Me",
-    artist: "a-ha",
-    answer: "Take On Me - a-ha",
+    title: "Imortal",
+    artist: "Sandy & Junior",
+    answer: "Imortal - Sandy & Junior",
     imageUrl: ""
   },
   {
     id: 2,
-    title: "Billie Jean",
-    artist: "Michael Jackson",
-    answer: "Billie Jean - Michael Jackson",
+    title: "Eva",
+    artist: "Rádio Taxi",
+    answer: "Eva - Rádio Taxi",
     imageUrl: ""
   },
   {
     id: 3,
-    title: "Bohemian Rhapsody",
-    artist: "Queen",
-    answer: "Bohemian Rhapsody - Queen",
+    title: "O Astronauta de Mármore",
+    artist: "Nenhum de Nós",
+    answer: "O Astronauta de Mármore - Nenhum de Nós",
     imageUrl: ""
   },
   {
     id: 4,
-    title: "Smells Like Teen Spirit",
-    artist: "Nirvana",
-    answer: "Smells Like Teen Spirit - Nirvana",
+    title: "Pare o Casamento",
+    artist: "Wanderléa",
+    answer: "Pare o Casamento - Wanderléa",
     imageUrl: ""
   },
   {
     id: 5,
-    title: "Despacito",
-    artist: "Luis Fonsi",
-    answer: "Despacito - Luis Fonsi ft. Daddy Yankee",
+    title: "De Música Ligeira",
+    artist: "Paralamas do Sucesso",
+    answer: "De Música Ligeira - Paralamas do Sucesso",
     imageUrl: ""
   }
 ];
