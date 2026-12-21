@@ -537,3 +537,272 @@ input:focus-visible {
 @media (min-width: 900px) {
   .lista-musicas { grid-template-columns: 1fr 1fr; }
 }
+
+/* ==========================================================
+   Placar: cadastro, marcação de pontos, ranking e janela
+   ========================================================== */
+
+/* ---------- Cabeçalho: indicador + botão Placar ---------- */
+.topo-dir {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.btn-placar {
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9em;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 2px solid var(--borda);
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.btn-placar:hover { border-color: var(--texto-suave); }
+
+.btn-placar:focus-visible,
+.btn-mini:focus-visible,
+.chip-jogador:focus-visible,
+.chip-x:focus-visible {
+  outline: 3px solid var(--destaque);
+  outline-offset: 3px;
+}
+
+/* ---------- Botões pequenos ---------- */
+.btn-mini {
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.2em;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 12px;
+  border: 2px solid var(--borda);
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.btn-mini:hover:not(:disabled) { border-color: var(--texto-suave); }
+.btn-mini:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.btn-compacto { min-height: 56px; padding: 0 24px; font-size: 1.1rem; }
+
+/* ---------- Cadastro de participantes ---------- */
+.campo-texto {
+  font: inherit;
+  font-size: 1.3rem;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+  color: var(--texto);
+  background: var(--fundo);
+  border: 2px solid var(--borda);
+  border-radius: 12px;
+}
+
+.campo-msg { margin: 0; min-height: 1.4em; color: var(--destaque); font-size: 0.9em; }
+
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+
+.chip-cfg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 99px;
+  padding: 6px 8px 6px 16px;
+}
+
+.chip-cfg-nome { font-weight: 700; overflow-wrap: anywhere; }
+
+.chip-x {
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 700;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.chip-x:hover { color: var(--texto); border-color: var(--borda); }
+
+.chip-x.confirmar {
+  background: var(--erro-fundo);
+  color: var(--erro-texto);
+  border-color: var(--erro-texto);
+}
+
+.bloco-zerar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borda);
+}
+
+/* ---------- Marcação de pontos (resposta, bônus e desafio) ---------- */
+.pontuacao {
+  width: min(1000px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.marcacao-titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-weight: 800;
+  font-size: 1.5em;
+}
+
+.marcacao-legenda { margin: 0; color: var(--texto-suave); font-size: 0.85em; }
+
+.grade-jogadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.chip-jogador {
+  font: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 72px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--borda);
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.chip-jogador:hover { border-color: var(--texto-suave); }
+
+.chip-nome { font-weight: 700; overflow-wrap: anywhere; }
+
+.chip-badge { font-size: 0.8em; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+
+/* Acertou a música */
+.chip-jogador[data-estado="1"] { border-color: var(--destaque); background: rgba(255, 200, 87, 0.14); }
+.chip-jogador[data-estado="1"] .chip-badge { color: var(--destaque); font-weight: 700; }
+
+/* Acertou música e artista */
+.chip-jogador[data-estado="2"] { border-color: var(--acento); background: var(--acento); color: #1a0f1e; }
+.chip-jogador[data-estado="2"] .chip-badge { color: #1a0f1e; font-weight: 700; }
+
+/* Contador de acertos do desafio final */
+.grade-steppers { display: grid; grid-template-columns: 1fr; gap: 10px; }
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.stepper .chip-nome { flex: 1 1 140px; }
+.stepper-ctl { display: flex; align-items: center; gap: 10px; }
+.stepper-valor { min-width: 5.5ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stepper .chip-badge { min-width: 4ch; text-align: right; color: var(--destaque); font-weight: 700; }
+
+/* ---------- Ranking ---------- */
+.placar-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.placar-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+
+.placar-pos {
+  flex: none;
+  min-width: 2.2em;
+  text-align: center;
+  font-family: var(--fonte-titulo);
+  font-size: 1.4em;
+  font-weight: 800;
+}
+
+.placar-bloco { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.placar-nome { font-weight: 700; font-size: 1.15em; overflow-wrap: anywhere; }
+.placar-detalhe { color: var(--texto-suave); font-size: 0.8em; }
+
+.placar-total {
+  flex: none;
+  font-family: var(--fonte-titulo);
+  font-weight: 800;
+  font-size: 1.8em;
+  color: var(--destaque);
+  font-variant-numeric: tabular-nums;
+}
+
+.placar-grande { width: min(760px, 100%); }
+.placar-grande .placar-item { padding: 16px 22px; }
+.placar-grande .placar-nome { font-size: 1.4em; }
+
+/* ---------- Janela do placar ---------- */
+.dialogo {
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 24px;
+  background: var(--fundo);
+  color: var(--texto);
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+
+.dialogo::backdrop { background: rgba(8, 5, 16, 0.72); }
+
+.dialogo-corpo { padding: clamp(18px, 3vw, 32px); display: flex; flex-direction: column; gap: 16px; }
+
+.dialogo-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.dialogo-titulo { margin: 0; font-family: var(--fonte-titulo); font-weight: 800; font-size: 2rem; }
+
+.dialogo .placar-lista { max-height: 50vh; max-height: 50dvh; overflow: auto; }
+
+/* ---------- Tela final: ações ---------- */
+.fim-acoes { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+
+.copiar-status { margin: 0; min-height: 1.4em; color: var(--texto-suave); font-size: 0.9em; }
+
+@media (min-width: 900px) {
+  .grade-steppers { grid-template-columns: 1fr 1fr; }
+}

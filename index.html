@@ -2,6 +2,13 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
+
+  <!-- Segurança: política de conteúdo (CSP). Só permite os recursos que o jogo usa:
+       os próprios arquivos, a API do iTunes (script JSONP), as fontes do Google e
+       imagens/áudios por HTTPS. "file:" permite abrir o index.html direto do computador. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://itunes.apple.com; style-src 'self' file: https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' file: https: data:; media-src 'self' file: https:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Não envia o endereço da página (referrer) aos serviços externos -->
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Qual é a Música?</title>
   <meta name="description" content="Quiz musical para reuniões online: ouça a prévia e adivinhe a música.">
@@ -57,6 +64,21 @@
         <p class="campo-ajuda">As músicas tocam na ordem da lista.</p>
       </div>
 
+      <div class="cartao">
+        <label class="campo-rotulo" for="input-nome">Participantes (opcional)</label>
+        <div class="campo-linha">
+          <input id="input-nome" class="campo-texto" type="text" maxlength="24" autocomplete="off" placeholder="Nome">
+          <button id="btn-add-nome" class="btn btn-secundario btn-compacto" type="button">Adicionar</button>
+        </div>
+        <p id="msg-nome" class="campo-msg" aria-live="polite"></p>
+        <ul id="lista-nomes" class="chips" aria-label="Participantes cadastrados"></ul>
+        <p id="ajuda-nomes" class="campo-ajuda">Sem participantes, o jogo roda sem placar. Você também pode adicionar nomes durante o jogo, pelo botão Placar.</p>
+        <div id="bloco-zerar" class="bloco-zerar" hidden>
+          <p class="campo-ajuda">Há pontos salvos de um jogo anterior (ou de antes de recarregar a página). Mantenha para continuar ou zere para recomeçar.</p>
+          <button id="btn-zerar" class="btn btn-fantasma btn-compacto" type="button">Zerar pontos</button>
+        </div>
+      </div>
+
       <div class="acoes-linha">
         <button id="btn-config-voltar" class="btn btn-fantasma" type="button">Voltar</button>
         <button id="btn-comecar" class="btn btn-primario" type="button">Continuar</button>
@@ -78,7 +100,7 @@
     <section id="tela-rodada" class="tela" aria-labelledby="indicador" hidden>
       <header class="topo">
         <span class="marca">Qual é a Música?</span>
-        <span id="indicador" class="indicador" tabindex="-1">Música 1 de 5</span>
+        <span class="topo-dir"><span id="indicador" class="indicador" tabindex="-1">Música 1 de 5</span><button class="btn-placar" type="button" hidden>🏆 Placar</button></span>
       </header>
       <div class="progresso" aria-hidden="true"><span id="progresso-barra"></span></div>
 
@@ -106,7 +128,7 @@
     <section id="tela-resposta" class="tela" aria-labelledby="resposta-titulo" hidden>
       <header class="topo">
         <span class="marca">Qual é a Música?</span>
-        <span id="indicador-resposta" class="indicador">Música 1 de 5</span>
+        <span class="topo-dir"><span id="indicador-resposta" class="indicador">Música 1 de 5</span><button class="btn-placar" type="button" hidden>🏆 Placar</button></span>
       </header>
       <div class="progresso" aria-hidden="true"><span id="progresso-barra-resposta"></span></div>
 
@@ -120,6 +142,9 @@
         </div>
       </div>
 
+      <!-- Marcação de quem acertou (preenchida pelo JS quando há participantes) -->
+      <div id="resposta-pontuacao" class="pontuacao" hidden></div>
+
       <footer class="rodape-acoes">
         <button id="btn-proxima" class="btn btn-primario" type="button">Próxima música</button>
       </footer>
@@ -130,7 +155,7 @@
     <section id="tela-pergunta" class="tela" aria-labelledby="pergunta-texto" hidden>
       <header class="topo">
         <span class="marca">Qual é a Música?</span>
-        <span id="pergunta-rotulo" class="indicador">Pergunta bônus</span>
+        <span class="topo-dir"><span id="pergunta-rotulo" class="indicador">Pergunta bônus</span><button class="btn-placar" type="button" hidden>🏆 Placar</button></span>
       </header>
 
       <div class="extra-corpo">
@@ -148,7 +173,7 @@
     <section id="tela-revelacao" class="tela" aria-labelledby="revelacao-rotulo" hidden>
       <header class="topo">
         <span class="marca">Qual é a Música?</span>
-        <span id="revelacao-rotulo" class="indicador" tabindex="-1">Pergunta bônus</span>
+        <span class="topo-dir"><span id="revelacao-rotulo" class="indicador" tabindex="-1">Pergunta bônus</span><button class="btn-placar" type="button" hidden>🏆 Placar</button></span>
       </header>
 
       <div class="extra-corpo">
@@ -156,6 +181,8 @@
         <p id="revelacao-pergunta" class="extra-pergunta">Pergunta</p>
         <h2 id="revelacao-texto" class="extra-texto extra-resposta" hidden>Resposta</h2>
         <ol id="revelacao-lista" class="lista-musicas" hidden></ol>
+        <!-- Marcação de pontos do bônus / desafio (preenchida pelo JS) -->
+        <div id="revelacao-pontuacao" class="pontuacao" hidden></div>
       </div>
 
       <footer class="rodape-acoes">
@@ -167,10 +194,32 @@
     <section id="tela-fim" class="tela tela-centro" aria-labelledby="titulo-fim" hidden>
       <h2 id="titulo-fim" class="titulo" tabindex="-1">Fim!</h2>
       <p id="fim-resumo" class="subtitulo">Obrigado por jogar.</p>
-      <button id="btn-jogar-novamente" class="btn btn-primario btn-gigante" type="button">Jogar novamente</button>
+      <ol id="fim-ranking" class="placar-lista placar-grande" hidden></ol>
+      <div class="fim-acoes">
+        <button id="btn-copiar" class="btn btn-secundario btn-largo" type="button" hidden>Copiar resultado</button>
+        <p id="copiar-status" class="copiar-status" aria-live="polite"></p>
+        <button id="btn-jogar-novamente" class="btn btn-primario btn-gigante" type="button">Jogar novamente</button>
+      </div>
     </section>
 
   </main>
+
+  <!-- Janela do placar: ranking e gerenciamento de participantes -->
+  <dialog id="dialogo-placar" class="dialogo" aria-labelledby="titulo-placar">
+    <div class="dialogo-corpo">
+      <div class="dialogo-topo">
+        <h2 id="titulo-placar" class="dialogo-titulo">Placar</h2>
+        <button id="btn-fechar-placar" class="btn-mini" type="button" aria-label="Fechar placar">✕</button>
+      </div>
+      <ol id="placar-lista" class="placar-lista"></ol>
+      <p id="placar-vazio" class="campo-ajuda" hidden>Nenhum participante ainda.</p>
+      <div class="campo-linha">
+        <input id="input-nome-placar" class="campo-texto" type="text" maxlength="24" autocomplete="off" placeholder="Adicionar participante" aria-label="Nome do novo participante">
+        <button id="btn-add-nome-placar" class="btn btn-secundario btn-compacto" type="button">Adicionar</button>
+      </div>
+      <p id="msg-nome-placar" class="campo-msg" aria-live="polite"></p>
+    </div>
+  </dialog>
 
   <!-- Elemento de áudio (invisível): toca a prévia do iTunes -->
   <audio id="audio" preload="auto"></audio>

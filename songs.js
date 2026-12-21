@@ -20,6 +20,19 @@ const JOGO = {
   /* Só uma anotação sua para lembrar a temática (não aparece no jogo). */
   tema: "Versões brasileiras de músicas estrangeiras",
 
+  /* PLACAR (marcado pelo apresentador durante o jogo)
+     - pontosMusica       : quem acertou o nome da música
+     - pontosArtista      : pontos EXTRAS por acertar também o artista
+     - mostrarDuranteJogo : true  = botão "Placar" visível durante o jogo
+                            false = ranking só aparece na tela final (suspense)
+     Os pontos da pergunta bônus e do desafio final vêm de
+     bonus.pontos e desafio.pontosPorAcerto, logo abaixo. */
+  placar: {
+    pontosMusica: 1,
+    pontosArtista: 1,
+    mostrarDuranteJogo: true
+  },
+
   /* TELA DE REGRAS
      Cada texto vira uma regra numerada.
      Deixe a lista vazia ([]) para pular a tela de regras. */

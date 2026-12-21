@@ -6,7 +6,11 @@
      início → configuração → regras → rodadas (pergunta/resposta)
             → pergunta bônus → revelação do bônus
             → desafio final  → revelação do desafio
-            → fim
+            → fim (ranking)
+
+   Placar: o apresentador cadastra os participantes e marca quem
+   acertou nas telas de resposta/revelação. Tudo fica só no navegador
+   (localStorage), nada é enviado a servidor.
 
    Os textos, pontos e músicas ficam em songs.js (JOGO, SONGS e
    MUSICAS_TESTE). Este arquivo normalmente não precisa ser editado.
@@ -21,11 +25,25 @@
   /* ---------- Configurações ---------- */
   var PAIS_ITUNES = 'br';        // loja do iTunes usada na busca (br, us, pt...)
   var TEMPO_LIMITE_BUSCA = 8000; // ms de espera pela resposta do iTunes
+  var CHAVE_PLACAR = 'qualEAMusica:placar:v1'; // chave no localStorage
+  var MAX_JOGADORES = 40;
+  var MAX_NOME = 24;
 
   /* ---------- Configuração do jogo (vem de songs.js) ---------- */
   var CFG = (typeof JOGO !== 'undefined' && JOGO) ? JOGO : {};
   var LISTA_MUSICAS = (typeof SONGS !== 'undefined' && SONGS) ? SONGS : [];
   var LISTA_TESTE = (typeof MUSICAS_TESTE !== 'undefined' && MUSICAS_TESTE) ? MUSICAS_TESTE : [];
+
+  /** Número válido (>= 0) ou o valor padrão. */
+  function numeroOu(valor, padrao) {
+    return (typeof valor === 'number' && isFinite(valor) && valor >= 0) ? valor : padrao;
+  }
+
+  var CFG_PLACAR = {
+    pontosMusica: numeroOu(CFG.placar && CFG.placar.pontosMusica, 1),
+    pontosArtista: numeroOu(CFG.placar && CFG.placar.pontosArtista, 1),
+    mostrarDuranteJogo: !(CFG.placar && CFG.placar.mostrarDuranteJogo === false)
+  };
 
   /* ---------- Estado ---------- */
   var estado = {
@@ -39,8 +57,9 @@
     etapaIndice: 0     // etapa final atual
   };
 
-  var testeToken = 0;     // identifica a busca atual do teste de som
-  var testeUltima = null; // última música de teste sorteada (evita repetir)
+  var telaAtual = 'inicio'; // nome da tela visível
+  var testeToken = 0;       // identifica a busca atual do teste de som
+  var testeUltima = null;   // última música de teste sorteada (evita repetir)
 
   var cacheMusicas = {}; // chave da música -> Promise com as informações
 
@@ -77,6 +96,7 @@
     respostaImagem: $('resposta-imagem'),
     respostaTitulo: $('resposta-titulo'),
     respostaArtista: $('resposta-artista'),
+    respostaPontuacao: $('resposta-pontuacao'),
     btnProxima: $('btn-proxima'),
     // teste de som
     btnTesteTocar: $('btn-teste-tocar'),
@@ -91,8 +111,29 @@
     revelacaoPergunta: $('revelacao-pergunta'),
     revelacaoTexto: $('revelacao-texto'),
     revelacaoLista: $('revelacao-lista'),
+    revelacaoPontuacao: $('revelacao-pontuacao'),
     btnContinuarExtra: $('btn-continuar-extra'),
-    fimResumo: $('fim-resumo')
+    // participantes (configuração)
+    inputNome: $('input-nome'),
+    btnAddNome: $('btn-add-nome'),
+    msgNome: $('msg-nome'),
+    listaNomes: $('lista-nomes'),
+    ajudaNomes: $('ajuda-nomes'),
+    blocoZerar: $('bloco-zerar'),
+    btnZerar: $('btn-zerar'),
+    // janela do placar
+    dialogoPlacar: $('dialogo-placar'),
+    placarLista: $('placar-lista'),
+    placarVazio: $('placar-vazio'),
+    inputNomePlacar: $('input-nome-placar'),
+    btnAddNomePlacar: $('btn-add-nome-placar'),
+    msgNomePlacar: $('msg-nome-placar'),
+    btnFecharPlacar: $('btn-fechar-placar'),
+    // fim
+    fimResumo: $('fim-resumo'),
+    fimRanking: $('fim-ranking'),
+    btnCopiar: $('btn-copiar'),
+    copiarStatus: $('copiar-status')
   };
 
   /**
@@ -124,8 +165,17 @@
      Utilitários
      ========================================================== */
 
+  /** Cria um elemento com classe e texto (sempre via textContent). */
+  function criar(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) { e.className = classe; }
+    if (texto !== undefined) { e.textContent = texto; }
+    return e;
+  }
+
   /** Mostra uma tela e esconde as outras. */
   function mostrarTela(nome) {
+    telaAtual = nome;
     Object.keys(telas).forEach(function (chave) {
       var tela = telas[chave];
       tela.hidden = chave !== nome;
@@ -174,6 +224,7 @@
 
       var timer = setTimeout(function () {
         limpar();
+        ignorarRespostaAtrasada();
         rejeitar(new Error('tempo-esgotado'));
       }, TEMPO_LIMITE_BUSCA);
 
@@ -183,11 +234,28 @@
         if (script.parentNode) { script.parentNode.removeChild(script); }
       }
 
+      // Depois de um timeout ou erro, deixa uma função vazia no lugar: se a
+      // resposta chegar atrasada, ela é ignorada (e a função se apaga sozinha).
+      function ignorarRespostaAtrasada() {
+        window[nome] = function () { delete window[nome]; };
+      }
+
       window[nome] = function (dados) { limpar(); resolver(dados); };
-      script.onerror = function () { limpar(); rejeitar(new Error('rede')); };
+      script.onerror = function () { limpar(); ignorarRespostaAtrasada(); rejeitar(new Error('rede')); };
       script.src = url + (url.indexOf('?') > -1 ? '&' : '?') + 'callback=' + nome;
       document.head.appendChild(script);
     });
+  }
+
+  /**
+   * Aceita só endereços HTTPS vindos da API do iTunes. "http://" é convertido
+   * para "https://" (senão o navegador bloquearia o áudio numa página HTTPS);
+   * qualquer outro tipo de endereço (javascript:, data: etc.) é recusado.
+   */
+  function urlHttps(valor) {
+    if (typeof valor !== 'string') { return ''; }
+    var url = valor.trim().replace(/^http:\/\//i, 'https://');
+    return /^https:\/\//i.test(url) ? url : '';
   }
 
   /** Escolhe, entre os resultados do iTunes, o que mais combina com a música. */
@@ -201,7 +269,7 @@
     var melhorPontos = -Infinity;
 
     resultados.forEach(function (r) {
-      if (!r.previewUrl) { return; } // sem prévia, não serve
+      if (!urlHttps(r.previewUrl)) { return; } // sem prévia válida, não serve
       var nome = normalizar(r.trackName);
       var artista = normalizar(r.artistName);
       var pontos = 0;
@@ -257,12 +325,12 @@
       }
 
       return jsonp(url).then(function (dados) {
-        var resultado = escolherResultado(dados.results || [], musica);
+        var resultado = escolherResultado((dados && dados.results) || [], musica);
         if (!resultado) { throw new Error('sem-previa'); }
-        // A capa vem em 100x100; trocamos o tamanho para 600x600
-        var capaItunes = (resultado.artworkUrl100 || '').replace('100x100', '600x600');
+        // A capa vem em 100x100; trocamos o tamanho para 600x600 (e exigimos HTTPS)
+        var capaItunes = urlHttps(String(resultado.artworkUrl100 || '').replace('100x100', '600x600'));
         return {
-          previewUrl: resultado.previewUrl,
+          previewUrl: urlHttps(resultado.previewUrl),
           imagem: musica.imageUrl || capaItunes,
           titulo: resultado.trackName || '',
           artista: resultado.artistName || ''
@@ -434,6 +502,496 @@
   }
 
   /* ==========================================================
+     PLACAR — dados
+     Estrutura salva no navegador:
+       jogadores: [ { id, nome } ]
+       pontos[id]: {
+         musicas: { idDaMusica: 1 | 2 },  // 1 = acertou a música, 2 = música e artista
+         bonus: 0 | 1,                     // acertou a pergunta bônus
+         desafio: número                   // quantidade de acertos no desafio final
+       }
+     As marcações ficam por música/jogador (não são somadas a cada clique),
+     então marcar de novo ou desfazer nunca conta pontos em duplicidade.
+     ========================================================== */
+
+  function placarVazio() {
+    return { jogadores: [], pontos: {}, proximoId: 1 };
+  }
+
+  function limparNome(texto) {
+    return String(texto || '').replace(/\s+/g, ' ').trim().slice(0, MAX_NOME);
+  }
+
+  function inteiroEntre(valor, min, max) {
+    var n = Math.floor(Number(valor));
+    if (!isFinite(n)) { return min; }
+    return Math.max(min, Math.min(max, n));
+  }
+
+  /** Lê o placar salvo, validando tudo (dados fora do formato são ignorados). */
+  function carregarPlacar() {
+    var base = placarVazio();
+    try {
+      var bruto = window.localStorage.getItem(CHAVE_PLACAR);
+      if (!bruto) { return base; }
+      var dados = JSON.parse(bruto);
+      if (!dados || !Array.isArray(dados.jogadores)) { return base; }
+
+      var maiorId = 0;
+      dados.jogadores.slice(0, MAX_JOGADORES).forEach(function (j) {
+        if (!j || typeof j.id !== 'number' || typeof j.nome !== 'string') { return; }
+        var nome = limparNome(j.nome);
+        if (!nome) { return; }
+
+        base.jogadores.push({ id: j.id, nome: nome });
+        maiorId = Math.max(maiorId, j.id);
+
+        var p = (dados.pontos && dados.pontos[j.id]) || {};
+        var registro = { musicas: {}, bonus: p.bonus === 1 ? 1 : 0, desafio: inteiroEntre(p.desafio, 0, 99) };
+        if (p.musicas && typeof p.musicas === 'object') {
+          Object.keys(p.musicas).forEach(function (k) {
+            var v = p.musicas[k];
+            if (/^\d+$/.test(k) && (v === 1 || v === 2)) { registro.musicas[k] = v; }
+          });
+        }
+        base.pontos[j.id] = registro;
+      });
+      base.proximoId = maiorId + 1;
+    } catch (e) {
+      return placarVazio();
+    }
+    return base;
+  }
+
+  var placar = carregarPlacar();
+
+  /** Salva o placar (se o navegador bloquear o armazenamento, só não persiste). */
+  function salvarPlacar() {
+    try {
+      window.localStorage.setItem(CHAVE_PLACAR, JSON.stringify(placar));
+    } catch (e) { /* sem armazenamento: o jogo segue funcionando */ }
+  }
+
+  /** Registro de pontos de um jogador (cria se não existir). */
+  function registro(id) {
+    if (!placar.pontos[id]) { placar.pontos[id] = { musicas: {}, bonus: 0, desafio: 0 }; }
+    return placar.pontos[id];
+  }
+
+  /** Pontos de uma marcação de música: 0 (nada), 1 (música) ou 2 (música + artista). */
+  function pontosDoEstado(v) {
+    if (v === 1) { return CFG_PLACAR.pontosMusica; }
+    if (v === 2) { return CFG_PLACAR.pontosMusica + CFG_PLACAR.pontosArtista; }
+    return 0;
+  }
+
+  /** Pontos por categoria e total de um jogador. */
+  function totais(id) {
+    var r = registro(id);
+    var musicas = 0;
+    LISTA_MUSICAS.forEach(function (m) { musicas += pontosDoEstado(r.musicas[m.id] || 0); });
+
+    var bonus = (r.bonus === 1 && CFG.bonus && typeof CFG.bonus.pontos === 'number') ? CFG.bonus.pontos : 0;
+    var desafio = (CFG.desafio && typeof CFG.desafio.pontosPorAcerto === 'number')
+      ? r.desafio * CFG.desafio.pontosPorAcerto : 0;
+
+    return { musicas: musicas, bonus: bonus, desafio: desafio, total: musicas + bonus + desafio };
+  }
+
+  /** Ranking ordenado, com empates dividindo a mesma posição (1, 1, 3...). */
+  function ranking() {
+    var lista = placar.jogadores.map(function (j) { return { jogador: j, t: totais(j.id), posicao: 0 }; });
+    lista.sort(function (a, b) {
+      return (b.t.total - a.t.total) || a.jogador.nome.localeCompare(b.jogador.nome, 'pt-BR');
+    });
+    lista.forEach(function (item, i) {
+      item.posicao = (i > 0 && item.t.total === lista[i - 1].t.total) ? lista[i - 1].posicao : i + 1;
+    });
+    return lista;
+  }
+
+  function temPontos() {
+    return placar.jogadores.some(function (j) {
+      var r = registro(j.id);
+      return Object.keys(r.musicas).length > 0 || r.bonus === 1 || r.desafio > 0;
+    });
+  }
+
+  function zerarPontos() {
+    placar.jogadores.forEach(function (j) {
+      placar.pontos[j.id] = { musicas: {}, bonus: 0, desafio: 0 };
+    });
+    salvarPlacar();
+  }
+
+  /** Adiciona um participante. Devolve 'ok', 'vazio', 'repetido' ou 'cheio'. */
+  function adicionarJogador(texto) {
+    var nome = limparNome(texto);
+    if (!nome) { return 'vazio'; }
+    if (placar.jogadores.length >= MAX_JOGADORES) { return 'cheio'; }
+    var chave = normalizar(nome);
+    var repetido = placar.jogadores.some(function (j) { return normalizar(j.nome) === chave; });
+    if (repetido) { return 'repetido'; }
+
+    var id = placar.proximoId++;
+    placar.jogadores.push({ id: id, nome: nome });
+    placar.pontos[id] = { musicas: {}, bonus: 0, desafio: 0 };
+    salvarPlacar();
+    return 'ok';
+  }
+
+  function removerJogador(id) {
+    placar.jogadores = placar.jogadores.filter(function (j) { return j.id !== id; });
+    delete placar.pontos[id];
+    salvarPlacar();
+    aposMudancaJogadores();
+  }
+
+  /** Alterna a marcação de música: nada → música → música + artista → nada. */
+  function ciclarMusica(jogadorId, musicaId) {
+    var r = registro(jogadorId);
+    var v = ((r.musicas[musicaId] || 0) + 1) % 3;
+    if (v === 0) { delete r.musicas[musicaId]; } else { r.musicas[musicaId] = v; }
+    salvarPlacar();
+    return v;
+  }
+
+  function alternarBonus(jogadorId) {
+    var r = registro(jogadorId);
+    r.bonus = r.bonus === 1 ? 0 : 1;
+    salvarPlacar();
+    return r.bonus;
+  }
+
+  function ajustarDesafio(jogadorId, delta, maximo) {
+    var r = registro(jogadorId);
+    r.desafio = inteiroEntre(Math.min(r.desafio, maximo) + delta, 0, maximo);
+    salvarPlacar();
+    return r.desafio;
+  }
+
+  /* ==========================================================
+     PLACAR — interface
+     ========================================================== */
+
+  /** Botão "✕" com confirmação em dois toques (evita remover sem querer). */
+  function criarBotaoRemover(jogador, aoRemover) {
+    var b = criar('button', 'chip-x', '✕');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Remover ' + jogador.nome);
+    var timer = null;
+    b.addEventListener('click', function () {
+      if (b.classList.contains('confirmar')) {
+        clearTimeout(timer);
+        aoRemover();
+        return;
+      }
+      b.classList.add('confirmar');
+      b.textContent = 'Remover?';
+      timer = setTimeout(function () {
+        b.classList.remove('confirmar');
+        b.textContent = '✕';
+      }, 3000);
+    });
+    return b;
+  }
+
+  /** Lista de participantes (chips) na tela de configuração. */
+  function renderChipsConfig() {
+    el.listaNomes.textContent = '';
+    placar.jogadores.forEach(function (j) {
+      var li = criar('li', 'chip-cfg');
+      li.appendChild(criar('span', 'chip-cfg-nome', j.nome));
+      li.appendChild(criarBotaoRemover(j, function () { removerJogador(j.id); }));
+      el.listaNomes.appendChild(li);
+    });
+    el.ajudaNomes.hidden = placar.jogadores.length > 0;
+    el.blocoZerar.hidden = !temPontos();
+  }
+
+  /** Mostra o botão "Placar" nas telas de jogo, conforme a configuração. */
+  function atualizarBotoesPlacar() {
+    var visivel = placar.jogadores.length > 0 && CFG_PLACAR.mostrarDuranteJogo;
+    Array.prototype.forEach.call(document.querySelectorAll('.btn-placar'), function (b) {
+      b.hidden = !visivel;
+    });
+  }
+
+  /** Atualiza tudo que depende da lista de participantes. */
+  function aposMudancaJogadores() {
+    renderChipsConfig();
+    if (el.dialogoPlacar.open) { renderPlacarDialog(); }
+    renderPontuacaoAtual();
+    atualizarBotoesPlacar();
+  }
+
+  /** Redesenha a área de marcação da tela atual (se for uma tela de marcação). */
+  function renderPontuacaoAtual() {
+    if (telaAtual === 'resposta') { renderMarcacaoMusica(); }
+    else if (telaAtual === 'revelacao') { renderMarcacaoEtapa(); }
+  }
+
+  /** Medalha ou posição de um item do ranking. */
+  function rotuloPosicao(item) {
+    if (item.t.total > 0) {
+      if (item.posicao === 1) { return '🥇'; }
+      if (item.posicao === 2) { return '🥈'; }
+      if (item.posicao === 3) { return '🥉'; }
+    }
+    return item.posicao + 'º';
+  }
+
+  /** "Músicas 7 · Bônus 10 · Desafio 15" */
+  function detalheTotais(t) {
+    var partes = ['Músicas ' + t.musicas];
+    if (CFG.bonus) { partes.push('Bônus ' + t.bonus); }
+    if (CFG.desafio) { partes.push('Desafio ' + t.desafio); }
+    return partes.join(' · ');
+  }
+
+  /** Preenche uma lista <ol> com o ranking. Devolve a quantidade de itens. */
+  function renderRanking(ol, comRemover) {
+    ol.textContent = '';
+    var itens = ranking();
+    itens.forEach(function (item) {
+      var li = criar('li', 'placar-item');
+      li.appendChild(criar('span', 'placar-pos', rotuloPosicao(item)));
+
+      var bloco = criar('span', 'placar-bloco');
+      bloco.appendChild(criar('span', 'placar-nome', item.jogador.nome));
+      bloco.appendChild(criar('span', 'placar-detalhe', detalheTotais(item.t)));
+      li.appendChild(bloco);
+
+      li.appendChild(criar('span', 'placar-total', String(item.t.total)));
+      if (comRemover) {
+        li.appendChild(criarBotaoRemover(item.jogador, function () { removerJogador(item.jogador.id); }));
+      }
+      ol.appendChild(li);
+    });
+    return itens.length;
+  }
+
+  /* ----- Janela do placar ----- */
+
+  function renderPlacarDialog() {
+    var n = renderRanking(el.placarLista, true);
+    el.placarVazio.hidden = n > 0;
+  }
+
+  function abrirPlacar() {
+    renderPlacarDialog();
+    el.msgNomePlacar.textContent = '';
+    if (typeof el.dialogoPlacar.showModal === 'function') {
+      if (!el.dialogoPlacar.open) { el.dialogoPlacar.showModal(); }
+    } else {
+      el.dialogoPlacar.setAttribute('open', '');
+    }
+  }
+
+  function fecharPlacar() {
+    if (typeof el.dialogoPlacar.close === 'function') { el.dialogoPlacar.close(); }
+    else { el.dialogoPlacar.removeAttribute('open'); }
+  }
+
+  /** Liga um campo de nome + botão "Adicionar" (usado na configuração e na janela). */
+  function ligarCampoNome(input, botao, mensagem) {
+    function enviar() {
+      mensagem.textContent = '';
+      var resultado = adicionarJogador(input.value);
+      if (resultado === 'repetido') {
+        mensagem.textContent = 'Esse nome já está na lista.';
+      } else if (resultado === 'cheio') {
+        mensagem.textContent = 'Limite de ' + MAX_JOGADORES + ' participantes.';
+      } else if (resultado === 'ok') {
+        input.value = '';
+        aposMudancaJogadores();
+      }
+      input.focus();
+    }
+    botao.addEventListener('click', enviar);
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); enviar(); }
+    });
+  }
+
+  /* ----- Marcação: quem acertou a música ----- */
+
+  function descricaoEstadoMusica(v) {
+    if (v === 1) { return 'Música +' + pontosDoEstado(1); }
+    if (v === 2) { return 'Música + artista +' + pontosDoEstado(2); }
+    return '—';
+  }
+
+  function criarChipMusica(jogador, musica) {
+    var b = criar('button', 'chip-jogador');
+    b.type = 'button';
+    var badge = criar('span', 'chip-badge');
+    b.appendChild(criar('span', 'chip-nome', jogador.nome));
+    b.appendChild(badge);
+
+    function atualizar() {
+      var v = registro(jogador.id).musicas[musica.id] || 0;
+      b.dataset.estado = String(v);
+      badge.textContent = descricaoEstadoMusica(v);
+      b.setAttribute('aria-label', jogador.nome + ': ' + (v === 0 ? 'sem pontos' : descricaoEstadoMusica(v)) +
+        '. Toque para alterar.');
+    }
+    b.addEventListener('click', function () {
+      ciclarMusica(jogador.id, musica.id);
+      atualizar();
+    });
+    atualizar();
+    return b;
+  }
+
+  function renderMarcacaoMusica() {
+    var cont = el.respostaPontuacao;
+    cont.textContent = '';
+    if (!placar.jogadores.length) { cont.hidden = true; return; }
+
+    var musica = estado.musicas[estado.indice];
+    if (!musica) { cont.hidden = true; return; }
+    cont.hidden = false;
+
+    cont.appendChild(criar('p', 'marcacao-titulo', 'Quem acertou?'));
+    cont.appendChild(criar('p', 'marcacao-legenda',
+      'Toque no nome: 1 toque = música (+' + pontosDoEstado(1) + ') · 2 toques = música e artista (+' +
+      pontosDoEstado(2) + ') · 3 toques = limpar'));
+
+    var grade = criar('div', 'grade-jogadores');
+    placar.jogadores.forEach(function (j) { grade.appendChild(criarChipMusica(j, musica)); });
+    cont.appendChild(grade);
+  }
+
+  /* ----- Marcação: pergunta bônus e desafio final ----- */
+
+  function criarChipBonus(jogador, pontos) {
+    var b = criar('button', 'chip-jogador');
+    b.type = 'button';
+    var badge = criar('span', 'chip-badge');
+    b.appendChild(criar('span', 'chip-nome', jogador.nome));
+    b.appendChild(badge);
+
+    function atualizar() {
+      var v = registro(jogador.id).bonus === 1 ? 2 : 0; // reaproveita as cores do estado "2"
+      b.dataset.estado = String(v);
+      badge.textContent = v ? '+' + pontos : '—';
+      b.setAttribute('aria-label', jogador.nome + ': ' + (v ? 'acertou, +' + pontos : 'sem pontos') +
+        '. Toque para alterar.');
+    }
+    b.addEventListener('click', function () {
+      alternarBonus(jogador.id);
+      atualizar();
+    });
+    atualizar();
+    return b;
+  }
+
+  function criarStepper(jogador, maximo, pontosPorAcerto) {
+    var linha = criar('div', 'stepper');
+    linha.appendChild(criar('span', 'chip-nome', jogador.nome));
+
+    var ctl = criar('div', 'stepper-ctl');
+    var menos = criar('button', 'btn-mini', '−');
+    menos.type = 'button';
+    menos.setAttribute('aria-label', 'Menos um acerto para ' + jogador.nome);
+    var valor = criar('span', 'stepper-valor');
+    valor.setAttribute('aria-live', 'polite');
+    var mais = criar('button', 'btn-mini', '+');
+    mais.type = 'button';
+    mais.setAttribute('aria-label', 'Mais um acerto para ' + jogador.nome);
+    ctl.appendChild(menos);
+    ctl.appendChild(valor);
+    ctl.appendChild(mais);
+    linha.appendChild(ctl);
+
+    var pts = criar('span', 'chip-badge');
+    linha.appendChild(pts);
+
+    function atualizar() {
+      var n = Math.min(registro(jogador.id).desafio, maximo);
+      valor.textContent = n + ' de ' + maximo;
+      pts.textContent = '+' + (n * pontosPorAcerto);
+      menos.disabled = n <= 0;
+      mais.disabled = n >= maximo;
+    }
+    menos.addEventListener('click', function () { ajustarDesafio(jogador.id, -1, maximo); atualizar(); });
+    mais.addEventListener('click', function () { ajustarDesafio(jogador.id, +1, maximo); atualizar(); });
+    atualizar();
+    return linha;
+  }
+
+  function renderMarcacaoEtapa() {
+    var cont = el.revelacaoPontuacao;
+    cont.textContent = '';
+    if (!placar.jogadores.length || !estado.etapas.length) { cont.hidden = true; return; }
+
+    var etapa = etapaAtual();
+    var cfg = etapa.cfg;
+    cont.hidden = false;
+
+    if (etapa.nome === 'bonus') {
+      var pontosBonus = typeof cfg.pontos === 'number' ? cfg.pontos : 0;
+      cont.appendChild(criar('p', 'marcacao-titulo', 'Quem acertou?'));
+      cont.appendChild(criar('p', 'marcacao-legenda',
+        'Toque em quem acertou a pergunta bônus (+' + pontosBonus + ').'));
+      var grade = criar('div', 'grade-jogadores');
+      placar.jogadores.forEach(function (j) { grade.appendChild(criarChipBonus(j, pontosBonus)); });
+      cont.appendChild(grade);
+    } else {
+      var maximo = estado.musicas.filter(function (m) { return m.original; }).length;
+      var porAcerto = typeof cfg.pontosPorAcerto === 'number' ? cfg.pontosPorAcerto : 0;
+      cont.appendChild(criar('p', 'marcacao-titulo', 'Quantos acertos cada um teve?'));
+      cont.appendChild(criar('p', 'marcacao-legenda',
+        'Use + e − para ajustar (' + textoPontos(porAcerto) + ' por acerto).'));
+      var steppers = criar('div', 'grade-steppers');
+      placar.jogadores.forEach(function (j) { steppers.appendChild(criarStepper(j, maximo, porAcerto)); });
+      cont.appendChild(steppers);
+    }
+  }
+
+  /* ----- Copiar resultado ----- */
+
+  function textoResultado() {
+    var linhas = ['🏆 Qual é a Música? — Resultado'];
+    ranking().forEach(function (item) {
+      linhas.push(rotuloPosicao(item) + ' ' + item.jogador.nome + ' — ' + textoPontos(item.t.total));
+    });
+    return linhas.join('\n');
+  }
+
+  /** Cópia por textarea temporário (para navegadores sem a API de área de transferência). */
+  function copiarPorTextarea(texto) {
+    var ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copiarResultado() {
+    var texto = textoResultado();
+    function sucesso() { el.copiarStatus.textContent = 'Resultado copiado. É só colar no chat.'; }
+    function falha() { el.copiarStatus.textContent = 'Não consegui copiar automaticamente. Copie o ranking da tela.'; }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(sucesso, function () {
+        if (copiarPorTextarea(texto)) { sucesso(); } else { falha(); }
+      });
+    } else if (copiarPorTextarea(texto)) {
+      sucesso();
+    } else {
+      falha();
+    }
+  }
+
+  /* ==========================================================
      Configuração e regras
      ========================================================== */
 
@@ -443,6 +1001,8 @@
     el.inputQuantidade.max = total;
     el.inputQuantidade.value = total;
     el.textoMaximo.textContent = 'de 1 a ' + total;
+    el.msgNome.textContent = '';
+    renderChipsConfig();
     mostrarTela('config');
   }
 
@@ -455,6 +1015,7 @@
 
     estado.musicas = LISTA_MUSICAS.slice(0, quantidade); // sem embaralhar
     estado.indice = 0;
+    atualizarBotoesPlacar();
 
     if (CFG.regras && CFG.regras.length) {
       abrirRegras();
@@ -583,6 +1144,7 @@
       el.btnProxima.textContent = 'Próxima música';
     }
 
+    renderMarcacaoMusica();
     mostrarTela('resposta');
   }
 
@@ -613,21 +1175,9 @@
     ol.textContent = '';
     itens.forEach(function (item) {
       var li = document.createElement('li');
-      var bloco = document.createElement('span');
-      bloco.className = 'li-texto';
-
-      var titulo = document.createElement('span');
-      titulo.className = 'li-titulo';
-      titulo.textContent = item.titulo;
-      bloco.appendChild(titulo);
-
-      if (item.artista) {
-        var artista = document.createElement('span');
-        artista.className = 'li-artista';
-        artista.textContent = item.artista;
-        bloco.appendChild(artista);
-      }
-
+      var bloco = criar('span', 'li-texto');
+      bloco.appendChild(criar('span', 'li-titulo', item.titulo));
+      if (item.artista) { bloco.appendChild(criar('span', 'li-artista', item.artista)); }
       li.appendChild(bloco);
       ol.appendChild(li);
     });
@@ -706,6 +1256,7 @@
     var ehUltima = estado.etapaIndice + 1 >= estado.etapas.length;
     el.btnContinuarExtra.textContent = ehUltima ? 'Finalizar' : 'Continuar';
 
+    renderMarcacaoEtapa();
     mostrarTela('revelacao');
   }
 
@@ -726,6 +1277,14 @@
   function mostrarFim() {
     var n = estado.musicas.length;
     el.fimResumo.textContent = 'Você ouviu ' + n + (n === 1 ? ' música.' : ' músicas.');
+
+    // Ranking final (só aparece se houver participantes)
+    var temParticipantes = placar.jogadores.length > 0;
+    el.fimRanking.hidden = !temParticipantes;
+    el.btnCopiar.hidden = !temParticipantes;
+    el.copiarStatus.textContent = '';
+    if (temParticipantes) { renderRanking(el.fimRanking, false); }
+
     mostrarTela('fim');
   }
 
@@ -754,6 +1313,22 @@
   $('btn-regras-voltar').addEventListener('click', function () { mostrarTela('config'); });
   $('btn-regras-comecar').addEventListener('click', iniciarRodada);
 
+  // Participantes e placar
+  ligarCampoNome(el.inputNome, el.btnAddNome, el.msgNome);
+  ligarCampoNome(el.inputNomePlacar, el.btnAddNomePlacar, el.msgNomePlacar);
+  el.btnZerar.addEventListener('click', function () {
+    zerarPontos();
+    renderChipsConfig();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.btn-placar'), function (b) {
+    b.addEventListener('click', abrirPlacar);
+  });
+  el.btnFecharPlacar.addEventListener('click', fecharPlacar);
+  // Clicar fora da janela (no fundo escuro) também fecha
+  el.dialogoPlacar.addEventListener('click', function (ev) {
+    if (ev.target === el.dialogoPlacar) { fecharPlacar(); }
+  });
+
   // Rodada e resposta
   el.btnPlay.addEventListener('click', tocarRodada);
   el.btnReplay.addEventListener('click', tocarRodada);
@@ -766,7 +1341,11 @@
   el.btnContinuarExtra.addEventListener('click', continuarEtapas);
 
   // Fim
-  $('btn-jogar-novamente').addEventListener('click', voltarAoInicio);
+  el.btnCopiar.addEventListener('click', copiarResultado);
+  $('btn-jogar-novamente').addEventListener('click', function () {
+    zerarPontos();      // novo jogo começa com o placar zerado (os nomes ficam)
+    voltarAoInicio();
+  });
 
   /* ==========================================================
      Inicialização
@@ -778,5 +1357,6 @@
       'Nenhuma música encontrada. Adicione músicas em songs.js.';
   }
 
+  atualizarBotoesPlacar();
   mostrarTela('inicio');
 })();

@@ -22,6 +22,7 @@ Tela inicial ──> (opcional) Teste de som
      │
      ▼
 Configuração ──> Regras ──> Música 1 ... Música N (pergunta e resposta)
+(participantes)                          └─ marcação de quem acertou
                                    │
                                    ▼
                   Pergunta bônus ──> Revelação do bônus
@@ -30,7 +31,7 @@ Configuração ──> Regras ──> Música 1 ... Música N (pergunta e respos
                   Desafio final  ──> Revelação do desafio
                                    │
                                    ▼
-                                  Fim!
+                                  Fim! (ranking)
 ```
 
 Nada avança sozinho: toda troca de tela é por clique do apresentador.
@@ -41,6 +42,41 @@ Nada avança sozinho: toda troca de tela é por clique do apresentador.
 - **Pergunta bônus**: mostra a pergunta; o botão **Revelar resposta** abre a tela com a resposta e os pontos.
 - **Desafio final**: mostra a pergunta (e a lista das músicas tocadas); o botão **Revelar resposta** mostra só o título e o artista de cada original, sem tocar nada.
 
+## Placar de pontos
+
+O apresentador cadastra os participantes e marca quem acertou. Tudo fica **só no navegador** de quem apresenta (`localStorage`): nada é enviado a servidor e não há sincronização entre dispositivos.
+
+**1. Cadastro:** na tela de configuração, digite os nomes e clique em **Adicionar** (ou tecle Enter). Os nomes ficam salvos para os próximos jogos. Sem participantes, o jogo roda sem placar.
+
+**2. Marcação por música** (tela de resposta, "Quem acertou?"): toque no nome de cada pessoa.
+
+| Toques | Marcação | Pontos (padrão) |
+|--------|----------|-----------------|
+| 1 | Acertou a música | +1 |
+| 2 | Acertou música e artista | +2 |
+| 3 | Limpa | 0 |
+
+**3. Pergunta bônus:** na revelação, toque em quem acertou (+10 por padrão).
+
+**4. Desafio final:** na revelação, use **+** e **−** para informar quantos artistas cada pessoa acertou (5 pontos por acerto, limitado ao número de músicas).
+
+**5. Placar durante o jogo:** o botão **🏆 Placar** (canto superior direito) abre o ranking. Nele você também adiciona participantes que chegaram atrasados e remove nomes (toque em ✕ e confirme com um segundo toque).
+
+**6. Fim do jogo:** ranking com medalhas (empates dividem a mesma posição) e o botão **Copiar resultado**, que gera um texto pronto para colar no chat:
+
+```
+🏆 Qual é a Música? — Resultado
+🥇 Bruno — 35 pontos
+🥈 Ana — 20 pontos
+🥉 Carla — 10 pontos
+```
+
+**Correções sem risco:** a marcação é guardada por pessoa e por música, e não somada a cada toque. Tocar de novo, desfazer ou repetir uma música nunca conta pontos em duplicidade.
+
+**Pontos salvos:** se você recarregar a página no meio do jogo, os nomes e as marcações continuam salvos. Ao reiniciar, a configuração avisa que há pontos salvos e oferece **Zerar pontos**. **Jogar novamente** (tela final) zera os pontos automaticamente e mantém os nomes.
+
+**Mostrar ou esconder o ranking durante o jogo:** em `songs.js`, `JOGO.placar.mostrarDuranteJogo`. Com `false`, o botão Placar some e o ranking só aparece na tela final, para manter o suspense.
+
 ## Como configurar um jogo (`songs.js`)
 
 O arquivo tem três partes. Para montar um jogo novo, basta editar o `songs.js`.
@@ -50,6 +86,12 @@ O arquivo tem três partes. Para montar um jogo novo, basta editar o `songs.js`.
 ```js
 const JOGO = {
   tema: "Versões brasileiras de músicas estrangeiras", // só uma anotação sua
+
+  placar: {
+    pontosMusica: 1,          // acertou o nome da música
+    pontosArtista: 1,         // pontos EXTRAS por acertar também o artista
+    mostrarDuranteJogo: true  // false = ranking só na tela final
+  },
 
   regras: [
     "Serão tocados 30 segundos de cada música.",
@@ -76,6 +118,8 @@ const JOGO = {
 
 | Campo | O que faz |
 |-------|-----------|
+| `placar.pontosMusica` / `placar.pontosArtista` | Pontos por acertar a música e pontos extras por acertar o artista (acertar os dois vale a soma). |
+| `placar.mostrarDuranteJogo` | `true` mostra o botão Placar durante o jogo; `false` deixa o ranking só para a tela final. |
 | `regras` | Cada texto vira uma regra numerada. Lista vazia (`[]`) pula a tela de regras. |
 | `bonus.pergunta` / `bonus.resposta` | Texto da pergunta e da revelação. |
 | `bonus.pontos` | Pontos exibidos ("Vale 10 pontos" na pergunta e "+10 pontos" na revelação). |
@@ -84,7 +128,7 @@ const JOGO = {
 | `desafio.mostrarMusicasNaPergunta` | `true` lista as músicas tocadas na tela da pergunta; `false` mostra só a pergunta. |
 | `bonus: null` ou `desafio: null` | Remove essa etapa do jogo. |
 
-Os pontos nas `regras` são texto livre. Se mudar os números em `bonus` ou `desafio`, ajuste as regras também.
+Os pontos nas `regras` são texto livre. Se mudar os números em `placar`, `bonus` ou `desafio`, ajuste as regras também. O placar usa os números configurados, não o texto das regras.
 
 ### 2) `SONGS`: as músicas (tocam na ordem da lista)
 
@@ -183,6 +227,24 @@ O áudio sai do navegador, então é preciso compartilhar o som da aba:
 
 Use o botão **Testar o som** da tela inicial antes de começar: peça para todos confirmarem no chat que estão ouvindo.
 
+## Segurança
+
+O jogo não tem servidor, login nem chaves de API, então a superfície de ataque é pequena. Mesmo assim, o `index.html` traz algumas proteções:
+
+- **Política de conteúdo (CSP):** a tag `<meta http-equiv="Content-Security-Policy">` no início do `index.html` só permite o que o jogo usa: os próprios arquivos, a API do iTunes (carregada como script JSONP), as fontes do Google e imagens e áudios por HTTPS. Qualquer outro script, estilo ou conexão é bloqueado pelo navegador. O valor `file:` nas regras é o que permite abrir o `index.html` direto do computador.
+- **Sem `referrer`:** a tag `<meta name="referrer" content="no-referrer">` evita enviar o endereço da página ao iTunes e ao Google.
+- **Endereços da API só em HTTPS:** a prévia e a capa vindas do iTunes só são usadas se forem `https://` (um `http://` é convertido). Outros tipos de endereço são recusados.
+- **Textos sempre como texto:** títulos, artistas e nomes de participantes entram na página com `textContent`, nunca como HTML. O código não usa `innerHTML` nem `eval`.
+- **Respostas atrasadas ignoradas:** se o iTunes responder depois do tempo limite, a resposta é descartada sem erro.
+
+**Se algo parar de carregar** (áudio, capa ou fontes), abra o console do navegador (F12). Uma mensagem como `Refused to load ... violates the following Content Security Policy directive` mostra qual regra bloqueou e qual endereço. Para liberar um endereço, adicione o domínio à diretiva correspondente na tag da CSP. Se precisar desligar a proteção para testar, apague a linha `<meta http-equiv="Content-Security-Policy" ...>` do `index.html`.
+
+**Limites que a CSP não resolve:**
+- Em repositório público, o `songs.js` mostra as respostas a quem tiver o link. Compartilhe só a tela.
+- O JSONP executa um script de `itunes.apple.com`. A CSP limita o carregamento a esse domínio, mas confia na Apple.
+- Quem tiver acesso de escrita ao repositório controla o código. Ative a verificação em duas etapas na conta do GitHub.
+- O GitHub Pages não permite cabeçalhos HTTP, então não há proteção contra a página ser embutida em outro site (`frame-ancestors`). Isso não expõe nada sensível neste jogo.
+
 ## Solução de problemas
 
 | Problema | O que fazer |
@@ -192,5 +254,8 @@ Use o botão **Testar o som** da tela inicial antes de começar: peça para todo
 | Toca outra versão da música | Informe o `itunesId` correto no `songs.js`. |
 | "O navegador não deixou tocar o áudio" | Clique de novo no botão de tocar. |
 | A música de teste não carrega | Clique em **Outra música**. |
+| Áudio, capa ou fontes não carregam depois de atualizar | Veja o console (F12). Pode ser a CSP bloqueando um endereço; veja a seção Segurança. |
 | Ninguém ouve o som na reunião | Reabra o compartilhamento e marque a opção de compartilhar áudio da guia/som. |
+| Os pontos sumiram | O placar fica salvo no navegador usado para apresentar. Em outra máquina, navegador ou janela anônima, ele começa vazio. Dados do site apagados também zeram o placar. |
+| O botão Placar não aparece | Cadastre pelo menos um participante e confira `placar.mostrarDuranteJogo` em `songs.js`. |
 | O desafio final não aparece | Confira se as músicas têm o campo `original` e se `JOGO.desafio` não é `null`. |
