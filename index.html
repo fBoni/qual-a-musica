@@ -21,7 +21,27 @@
       <div class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
       <h1 id="titulo-jogo" class="titulo" tabindex="-1">Qual é a Música?</h1>
       <p class="subtitulo">Ouça a prévia e descubra qual música está tocando.</p>
-      <button id="btn-iniciar" class="btn btn-primario btn-gigante" type="button">Iniciar</button>
+      <div class="home-acoes">
+        <button id="btn-iniciar" class="btn btn-primario btn-gigante" type="button">Iniciar</button>
+        <button id="btn-testar-som" class="btn btn-fantasma btn-largo" type="button">🔊 Testar o som</button>
+      </div>
+    </section>
+
+    <!-- ============ TELA DE TESTE DE SOM ============ -->
+    <section id="tela-teste" class="tela tela-centro" aria-labelledby="titulo-teste" hidden>
+      <h2 id="titulo-teste" class="titulo-secao" tabindex="-1">Teste de som</h2>
+      <p class="subtitulo">Todos estão ouvindo? Confirmem no chat.</p>
+
+      <div id="disco-teste" class="disco" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
+      <div class="barra-tempo" aria-hidden="true"><span id="barra-teste"></span></div>
+      <p id="status-teste" class="status" aria-live="polite">Escolhendo uma música de teste…</p>
+      <p id="erro-teste" class="erro" role="alert" hidden></p>
+
+      <div class="acoes-linha">
+        <button id="btn-teste-tocar" class="btn btn-primario" type="button" disabled>▶ Tocar</button>
+        <button id="btn-teste-outra" class="btn btn-secundario" type="button">Outra música</button>
+        <button id="btn-teste-voltar" class="btn btn-fantasma" type="button">Voltar</button>
+      </div>
     </section>
 
     <!-- ============ 2. TELA DE CONFIGURAÇÃO ============ -->
@@ -39,7 +59,18 @@
 
       <div class="acoes-linha">
         <button id="btn-config-voltar" class="btn btn-fantasma" type="button">Voltar</button>
-        <button id="btn-comecar" class="btn btn-primario" type="button">Começar jogo</button>
+        <button id="btn-comecar" class="btn btn-primario" type="button">Continuar</button>
+      </div>
+    </section>
+
+    <!-- ============ TELA DE REGRAS ============ -->
+    <section id="tela-regras" class="tela tela-centro" aria-labelledby="titulo-regras" hidden>
+      <h2 id="titulo-regras" class="titulo-secao" tabindex="-1">Regras</h2>
+      <!-- Preenchida pelo JS com JOGO.regras (songs.js) -->
+      <ol id="lista-regras" class="lista-regras"></ol>
+      <div class="acoes-linha">
+        <button id="btn-regras-voltar" class="btn btn-fantasma" type="button">Voltar</button>
+        <button id="btn-regras-comecar" class="btn btn-primario" type="button">Começar</button>
       </div>
     </section>
 
@@ -91,6 +122,44 @@
 
       <footer class="rodape-acoes">
         <button id="btn-proxima" class="btn btn-primario" type="button">Próxima música</button>
+      </footer>
+    </section>
+
+    <!-- ============ PERGUNTA BÔNUS / DESAFIO FINAL (pergunta) ============
+         Tela reutilizada para as duas etapas; o texto vem de JOGO (songs.js). -->
+    <section id="tela-pergunta" class="tela" aria-labelledby="pergunta-texto" hidden>
+      <header class="topo">
+        <span class="marca">Qual é a Música?</span>
+        <span id="pergunta-rotulo" class="indicador">Pergunta bônus</span>
+      </header>
+
+      <div class="extra-corpo">
+        <p id="pergunta-selo" class="selo">Vale 10 pontos</p>
+        <h2 id="pergunta-texto" class="extra-texto" tabindex="-1">Pergunta</h2>
+        <ol id="pergunta-lista" class="lista-musicas" hidden></ol>
+      </div>
+
+      <footer class="rodape-acoes">
+        <button id="btn-revelar-extra" class="btn btn-destaque" type="button">Revelar resposta</button>
+      </footer>
+    </section>
+
+    <!-- ============ PERGUNTA BÔNUS / DESAFIO FINAL (revelação) ============ -->
+    <section id="tela-revelacao" class="tela" aria-labelledby="revelacao-rotulo" hidden>
+      <header class="topo">
+        <span class="marca">Qual é a Música?</span>
+        <span id="revelacao-rotulo" class="indicador" tabindex="-1">Pergunta bônus</span>
+      </header>
+
+      <div class="extra-corpo">
+        <p id="revelacao-selo" class="selo selo-ganho">+10 pontos</p>
+        <p id="revelacao-pergunta" class="extra-pergunta">Pergunta</p>
+        <h2 id="revelacao-texto" class="extra-texto extra-resposta" hidden>Resposta</h2>
+        <ol id="revelacao-lista" class="lista-musicas" hidden></ol>
+      </div>
+
+      <footer class="rodape-acoes">
+        <button id="btn-continuar-extra" class="btn btn-primario" type="button">Continuar</button>
       </footer>
     </section>
 

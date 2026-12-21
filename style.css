@@ -393,3 +393,147 @@ input:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================
+   Telas novas: teste de som, regras, pergunta bônus e desafio final
+   ========================================================== */
+
+/* ---------- Tela inicial: grupo de botões ---------- */
+.home-acoes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.btn-largo { width: 100%; max-width: 460px; }
+
+/* ---------- Selo de pontos ---------- */
+.selo {
+  display: inline-block;
+  margin: 0;
+  padding: 8px 22px;
+  border-radius: 99px;
+  border: 2px solid var(--destaque);
+  color: var(--destaque);
+  font-weight: 700;
+  font-size: 1.1em;
+}
+
+.selo-ganho { background: var(--destaque); color: #241a05; }
+
+/* ---------- Tela de regras ---------- */
+.lista-regras {
+  list-style: none;
+  counter-reset: regra;
+  margin: 0;
+  padding: 0;
+  width: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.lista-regras li {
+  counter-increment: regra;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 18px;
+  padding: 18px 24px;
+  font-size: clamp(1.25rem, 2.4vw, 1.9rem);
+  line-height: 1.3;
+}
+
+.lista-regras li::before {
+  content: counter(regra);
+  flex: none;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: var(--acento);
+  color: #1a0f1e;
+  display: grid;
+  place-items: center;
+  font-family: var(--fonte-titulo);
+  font-weight: 800;
+}
+
+/* ---------- Pergunta bônus e desafio final ---------- */
+.extra-corpo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  text-align: center;
+}
+
+.extra-texto {
+  font-family: var(--fonte-titulo);
+  font-weight: 800;
+  font-size: clamp(2.2rem, 5.5vw, 4.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0;
+  max-width: 22ch;
+  overflow-wrap: anywhere;
+}
+
+.extra-pergunta {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--texto-suave);
+  font-size: clamp(1.15rem, 2.2vw, 1.6rem);
+}
+
+/* Lista numerada de músicas (pergunta do desafio e revelação) */
+.lista-musicas {
+  list-style: none;
+  counter-reset: faixa;
+  margin: 0;
+  padding: 0;
+  width: min(980px, 100%);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  text-align: left;
+}
+
+.lista-musicas li {
+  counter-increment: faixa;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 16px;
+  padding: 14px 20px;
+}
+
+.lista-musicas li::before {
+  content: counter(faixa);
+  flex: none;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: var(--borda);
+  color: var(--texto);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.li-texto { display: flex; flex-direction: column; min-width: 0; }
+.li-titulo { font-weight: 700; font-size: 1.1em; overflow-wrap: anywhere; }
+.li-artista { color: var(--texto-suave); font-size: 0.9em; overflow-wrap: anywhere; }
+
+@media (min-width: 900px) {
+  .lista-musicas { grid-template-columns: 1fr 1fr; }
+}

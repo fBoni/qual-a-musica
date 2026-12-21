@@ -1,19 +1,31 @@
 /* ==========================================================
    app.js — Lógica do jogo "Qual é a Música?"
 
-   Fluxo: início → configuração → rodada → resposta → (próxima
-   rodada ...) → fim. A navegação só avança por clique.
+   Fluxo:
+     início ──(opcional)──> teste de som
+     início → configuração → regras → rodadas (pergunta/resposta)
+            → pergunta bônus → revelação do bônus
+            → desafio final  → revelação do desafio
+            → fim
 
-   As músicas tocam NA ORDEM de songs.js.
-   O áudio vem das prévias oficiais do iTunes (cerca de 30s),
-   tocadas do início ao fim, sem corte nem ponto de partida.
+   Os textos, pontos e músicas ficam em songs.js (JOGO, SONGS e
+   MUSICAS_TESTE). Este arquivo normalmente não precisa ser editado.
+
+   As músicas tocam NA ORDEM de songs.js. O áudio vem das prévias
+   oficiais do iTunes (cerca de 30s), tocadas do início ao fim.
+   A navegação só avança por clique do apresentador.
    ========================================================== */
 (function () {
   'use strict';
 
   /* ---------- Configurações ---------- */
-  var PAIS_ITUNES = 'br';       // loja do iTunes usada na busca (br, us, pt...)
+  var PAIS_ITUNES = 'br';        // loja do iTunes usada na busca (br, us, pt...)
   var TEMPO_LIMITE_BUSCA = 8000; // ms de espera pela resposta do iTunes
+
+  /* ---------- Configuração do jogo (vem de songs.js) ---------- */
+  var CFG = (typeof JOGO !== 'undefined' && JOGO) ? JOGO : {};
+  var LISTA_MUSICAS = (typeof SONGS !== 'undefined' && SONGS) ? SONGS : [];
+  var LISTA_TESTE = (typeof MUSICAS_TESTE !== 'undefined' && MUSICAS_TESTE) ? MUSICAS_TESTE : [];
 
   /* ---------- Estado ---------- */
   var estado = {
@@ -22,10 +34,15 @@
     jaTocou: false,    // já tocou nesta rodada? (mostra "Tocar novamente")
     pronta: false,     // prévia carregada e pronta para tocar
     rodadaId: 0,       // identifica a rodada atual (evita respostas atrasadas)
-    infoAtual: null    // { previewUrl, imagem } da rodada atual
+    infoAtual: null,   // { previewUrl, imagem, ... } da rodada atual
+    etapas: [],        // etapas finais: 'bonus' e/ou 'desafio'
+    etapaIndice: 0     // etapa final atual
   };
 
-  var cacheMusicas = {}; // id da música -> Promise com { previewUrl, imagem }
+  var testeToken = 0;     // identifica a busca atual do teste de som
+  var testeUltima = null; // última música de teste sorteada (evita repetir)
+
+  var cacheMusicas = {}; // chave da música -> Promise com as informações
 
   /* ---------- Atalhos para elementos ---------- */
   function $(id) { return document.getElementById(id); }
@@ -34,22 +51,24 @@
 
   var telas = {
     inicio: $('tela-inicio'),
+    teste: $('tela-teste'),
     config: $('tela-config'),
+    regras: $('tela-regras'),
     rodada: $('tela-rodada'),
     resposta: $('tela-resposta'),
+    pergunta: $('tela-pergunta'),
+    revelacao: $('tela-revelacao'),
     fim: $('tela-fim')
   };
 
   var el = {
     inputQuantidade: $('input-quantidade'),
     textoMaximo: $('texto-maximo'),
+    listaRegras: $('lista-regras'),
     indicador: $('indicador'),
     indicadorResposta: $('indicador-resposta'),
     progressoBarra: $('progresso-barra'),
     progressoBarraResposta: $('progresso-barra-resposta'),
-    disco: $('disco'),
-    barraTempo: $('barra-tempo-preench'),
-    status: $('status-tempo'),
     btnPlay: $('btn-play'),
     btnReplay: $('btn-replay'),
     erro: $('erro-audio'),
@@ -59,8 +78,47 @@
     respostaTitulo: $('resposta-titulo'),
     respostaArtista: $('resposta-artista'),
     btnProxima: $('btn-proxima'),
+    // teste de som
+    btnTesteTocar: $('btn-teste-tocar'),
+    erroTeste: $('erro-teste'),
+    // pergunta bônus / desafio final
+    perguntaRotulo: $('pergunta-rotulo'),
+    perguntaSelo: $('pergunta-selo'),
+    perguntaTexto: $('pergunta-texto'),
+    perguntaLista: $('pergunta-lista'),
+    revelacaoRotulo: $('revelacao-rotulo'),
+    revelacaoSelo: $('revelacao-selo'),
+    revelacaoPergunta: $('revelacao-pergunta'),
+    revelacaoTexto: $('revelacao-texto'),
+    revelacaoLista: $('revelacao-lista'),
+    btnContinuarExtra: $('btn-continuar-extra'),
     fimResumo: $('fim-resumo')
   };
+
+  /**
+   * "Painéis" de áudio: a interface que acompanha o áudio (disco girando,
+   * barra de tempo e texto de status). Existe um para a rodada do jogo e
+   * outro para o teste de som. O painel ativo é o da tela atual.
+   */
+  var paineis = {
+    rodada: {
+      disco: $('disco'),
+      barra: $('barra-tempo-preench'),
+      status: $('status-tempo'),
+      erro: el.erro,
+      botoes: [el.btnPlay, el.btnReplay],
+      textoFim: 'Prévia encerrada. Toque de novo ou revele a resposta.'
+    },
+    teste: {
+      disco: $('disco-teste'),
+      barra: $('barra-teste'),
+      status: $('status-teste'),
+      erro: el.erroTeste,
+      botoes: [el.btnTesteTocar],
+      textoFim: 'Prévia encerrada. Todos ouviram? Toque de novo se precisar.'
+    }
+  };
+  var painel = paineis.rodada;
 
   /* ==========================================================
      Utilitários
@@ -79,10 +137,10 @@
     if (alvo) { alvo.focus({ preventScroll: true }); }
   }
 
-  /** Mostra uma mensagem de erro na rodada. */
-  function mostrarErro(texto) {
-    el.erro.textContent = texto;
-    el.erro.hidden = false;
+  /** Mostra uma mensagem de erro no painel informado. */
+  function mostrarErro(alvo, texto) {
+    alvo.textContent = texto;
+    alvo.hidden = false;
   }
 
   /** Minúsculas e sem acentos, para comparar textos. */
@@ -90,7 +148,13 @@
     return String(texto || '')
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  /** "1 ponto" / "10 pontos". */
+  function textoPontos(n) {
+    return n + (n === 1 ? ' ponto' : ' pontos');
   }
 
   /* ==========================================================
@@ -130,7 +194,7 @@
   function escolherResultado(resultados, musica) {
     var tituloBusca = normalizar(musica.title);
     // Usa só o primeiro artista (ex.: "Luis Fonsi ft. Daddy Yankee" → "Luis Fonsi")
-    var artistaBusca = normalizar(musica.artist.split(/\s+(?:ft\.?|feat\.?|&|x)\s+|,/i)[0]).trim();
+    var artistaBusca = normalizar(musica.artist.split(/\s+(?:ft\.?|feat\.?|&|x)\s+|,/i)[0]);
     var palavrasRuins = ['live', 'ao vivo', 'karaoke', 'tribute', 'cover', 'instrumental', 'remix', 'version'];
 
     var melhor = null;
@@ -156,18 +220,29 @@
     return melhor;
   }
 
+  /** Chave usada no cache (músicas do jogo têm id; as de teste não). */
+  function chaveCache(musica) {
+    return musica.id !== undefined ? 'jogo:' + musica.id : 'teste:' + musica.title + '|' + musica.artist;
+  }
+
   /**
    * Descobre a prévia e a imagem de uma música.
    * Prioridade: previewUrl direto > itunesId > busca por título + artista.
    * O resultado fica em cache para não repetir a busca.
    */
   function resolverMusica(musica) {
-    if (cacheMusicas[musica.id]) { return cacheMusicas[musica.id]; }
+    var chave = chaveCache(musica);
+    if (cacheMusicas[chave]) { return cacheMusicas[chave]; }
 
     var promessa = Promise.resolve().then(function () {
       // 1) Endereço de áudio informado manualmente
       if (musica.previewUrl) {
-        return { previewUrl: musica.previewUrl, imagem: musica.imageUrl || '' };
+        return {
+          previewUrl: musica.previewUrl,
+          imagem: musica.imageUrl || '',
+          titulo: musica.title,
+          artista: musica.artist
+        };
       }
 
       // 2) Busca no iTunes (por id da faixa ou por título + artista)
@@ -188,101 +263,229 @@
         var capaItunes = (resultado.artworkUrl100 || '').replace('100x100', '600x600');
         return {
           previewUrl: resultado.previewUrl,
-          imagem: musica.imageUrl || capaItunes
+          imagem: musica.imageUrl || capaItunes,
+          titulo: resultado.trackName || '',
+          artista: resultado.artistName || ''
         };
       });
     });
 
-    cacheMusicas[musica.id] = promessa;
+    cacheMusicas[chave] = promessa;
     // Se falhar, não guarda no cache (permite tentar de novo depois)
-    promessa.catch(function () { delete cacheMusicas[musica.id]; });
+    promessa.catch(function () { delete cacheMusicas[chave]; });
     return promessa;
   }
 
   /* ==========================================================
-     Reprodução da prévia
+     Reprodução da prévia (usada na rodada e no teste de som)
      ========================================================== */
 
-  /** Para o áudio e zera a interface do player. */
-  function pararAudio() {
-    audio.pause();
-    el.disco.classList.remove('tocando');
-    el.barraTempo.style.width = '0%';
+  /** Zera a aparência de um painel de áudio. */
+  function zerarPainel(p) {
+    p.disco.classList.remove('tocando');
+    p.barra.style.width = '0%';
   }
 
-  /** Clique em "Tocar" ou "Tocar novamente": toca a prévia do começo. */
-  function tocar() {
-    if (!estado.pronta) { return; }
-    el.erro.hidden = true;
+  /** Para o áudio e zera os painéis. */
+  function pararAudio() {
+    audio.pause();
+    zerarPainel(paineis.rodada);
+    zerarPainel(paineis.teste);
+  }
 
-    estado.jaTocou = true;
-    // Depois do primeiro play, troca o botão grande por "Tocar novamente"
-    el.btnPlay.hidden = true;
-    el.btnReplay.hidden = false;
-
+  /** Toca a prévia carregada, do começo. */
+  function tocarDoInicio(alvoErro) {
+    alvoErro.hidden = true;
     audio.currentTime = 0;
     var tentativa = audio.play();
     if (tentativa && tentativa.catch) {
       tentativa.catch(function () {
-        mostrarErro('O navegador não deixou tocar o áudio. Clique em "Tocar novamente".');
+        mostrarErro(alvoErro, 'O navegador não deixou tocar o áudio. Clique em tocar novamente.');
       });
     }
   }
 
   // O áudio realmente começou a tocar
   audio.addEventListener('playing', function () {
-    el.disco.classList.add('tocando');
+    painel.disco.classList.add('tocando');
   });
 
   // Atualiza a barra de tempo e o texto enquanto toca
   audio.addEventListener('timeupdate', function () {
     if (!audio.duration) { return; }
     var restante = Math.max(0, Math.ceil(audio.duration - audio.currentTime));
-    el.barraTempo.style.width = (audio.currentTime / audio.duration * 100) + '%';
-    el.status.textContent = 'Tocando… ' + restante + 's';
+    painel.barra.style.width = (audio.currentTime / audio.duration * 100) + '%';
+    painel.status.textContent = 'Tocando… ' + restante + 's';
   });
 
   // A prévia terminou sozinha
   audio.addEventListener('ended', function () {
-    el.disco.classList.remove('tocando');
-    el.barraTempo.style.width = '100%';
-    el.status.textContent = 'Prévia encerrada. Toque de novo ou revele a resposta.';
+    painel.disco.classList.remove('tocando');
+    painel.barra.style.width = '100%';
+    painel.status.textContent = painel.textoFim;
   });
 
   // Erro ao carregar ou tocar o arquivo de áudio
   audio.addEventListener('error', function () {
     if (!audio.getAttribute('src')) { return; }
     estado.pronta = false;
-    el.btnPlay.disabled = true;
-    el.btnReplay.disabled = true;
-    el.status.textContent = 'Erro no áudio';
-    mostrarErro('Não consegui carregar o áudio desta música. Use "Pular" ou ajuste a música em songs.js.');
+    painel.botoes.forEach(function (b) { b.disabled = true; });
+    painel.status.textContent = 'Erro no áudio';
+    mostrarErro(painel.erro, 'Não consegui carregar o áudio desta música. Tente outra ou recarregue a página.');
   });
 
   /* ==========================================================
-     Fluxo do jogo
+     Teste de som
+     ========================================================== */
+
+  /** Títulos (normalizados) de todas as músicas do jogo e de seus originais. */
+  function titulosDoJogo() {
+    var proibidos = {};
+    LISTA_MUSICAS.forEach(function (m) {
+      proibidos[normalizar(m.title)] = true;
+      if (m.original && m.original.title) { proibidos[normalizar(m.original.title)] = true; }
+    });
+    return proibidos;
+  }
+
+  /** O nome de uma faixa é (ou começa com) algum título proibido? */
+  function ehProibido(nome, proibidos) {
+    var n = normalizar(nome);
+    if (!n) { return false; }
+    if (proibidos[n]) { return true; }
+    // Cobre variações como "Título (Remastered)" ou "Título - Ao vivo"
+    return Object.keys(proibidos).some(function (t) {
+      return n.indexOf(t + ' (') === 0 || n.indexOf(t + ' -') === 0;
+    });
+  }
+
+  /** Músicas de teste permitidas: as que NÃO estão no jogo do dia. */
+  function musicasDeTeste() {
+    var proibidos = titulosDoJogo();
+    var idsDoJogo = {};
+    LISTA_MUSICAS.forEach(function (m) { if (m.itunesId) { idsDoJogo[m.itunesId] = true; } });
+
+    return LISTA_TESTE.filter(function (m) {
+      return !ehProibido(m.title, proibidos) && !(m.itunesId && idsDoJogo[m.itunesId]);
+    });
+  }
+
+  function falhaTeste(texto) {
+    paineis.teste.status.textContent = 'Música de teste indisponível';
+    mostrarErro(el.erroTeste, texto);
+  }
+
+  /** Sorteia e carrega uma música de teste (com até 3 tentativas). */
+  function sortearMusicaTeste() {
+    pararAudio();
+    audio.removeAttribute('src');
+    painel = paineis.teste;
+    estado.pronta = false;
+    el.btnTesteTocar.disabled = true;
+    el.erroTeste.hidden = true;
+    paineis.teste.status.textContent = 'Escolhendo uma música de teste…';
+
+    var token = ++testeToken;
+    tentarMusicaTeste(token, 3);
+  }
+
+  function tentarMusicaTeste(token, restantes) {
+    var candidatas = musicasDeTeste();
+    if (!candidatas.length) {
+      falhaTeste('Não há músicas de teste disponíveis. Confira MUSICAS_TESTE em songs.js.');
+      return;
+    }
+
+    // Sorteia evitando repetir a última, quando possível
+    var opcoes = candidatas.filter(function (m) { return m !== testeUltima; });
+    if (!opcoes.length) { opcoes = candidatas; }
+    var musica = opcoes[Math.floor(Math.random() * opcoes.length)];
+    testeUltima = musica;
+
+    var proibidos = titulosDoJogo();
+
+    resolverMusica(musica).then(function (info) {
+      if (token !== testeToken) { return; } // o usuário já saiu ou pediu outra
+      // Segurança extra: o iTunes pode ter devolvido uma faixa do jogo do dia
+      if (ehProibido(info.titulo, proibidos)) { throw new Error('faixa-do-jogo'); }
+      audio.src = info.previewUrl;
+      audio.load();
+      estado.pronta = true;
+      el.btnTesteTocar.disabled = false;
+      paineis.teste.status.textContent = 'Pronto. Clique em tocar e confirme se todos estão ouvindo.';
+    }).catch(function () {
+      if (token !== testeToken) { return; }
+      if (restantes > 1) {
+        tentarMusicaTeste(token, restantes - 1);
+      } else {
+        falhaTeste('Não consegui carregar uma música de teste. Verifique a conexão e tente "Outra música".');
+      }
+    });
+  }
+
+  function abrirTeste() {
+    mostrarTela('teste');
+    sortearMusicaTeste();
+  }
+
+  function tocarTeste() {
+    if (!estado.pronta) { return; }
+    tocarDoInicio(el.erroTeste);
+  }
+
+  /* ==========================================================
+     Configuração e regras
      ========================================================== */
 
   /** Abre a tela de configuração. */
   function abrirConfiguracao() {
-    var total = SONGS.length;
+    var total = LISTA_MUSICAS.length;
     el.inputQuantidade.max = total;
     el.inputQuantidade.value = total;
     el.textoMaximo.textContent = 'de 1 a ' + total;
     mostrarTela('config');
   }
 
-  /** Começa o jogo com as primeiras N músicas, na ordem do arquivo. */
-  function comecarJogo() {
-    var total = SONGS.length;
+  /** Define as músicas da partida e segue para as regras (ou direto ao jogo). */
+  function confirmarConfiguracao() {
+    var total = LISTA_MUSICAS.length;
     var quantidade = parseInt(el.inputQuantidade.value, 10);
     if (isNaN(quantidade) || quantidade < 1) { quantidade = 1; }
     if (quantidade > total) { quantidade = total; }
 
-    estado.musicas = SONGS.slice(0, quantidade); // sem embaralhar
+    estado.musicas = LISTA_MUSICAS.slice(0, quantidade); // sem embaralhar
     estado.indice = 0;
 
-    iniciarRodada();
+    if (CFG.regras && CFG.regras.length) {
+      abrirRegras();
+    } else {
+      iniciarRodada();
+    }
+  }
+
+  /** Mostra a tela de regras com os textos de JOGO.regras. */
+  function abrirRegras() {
+    el.listaRegras.textContent = '';
+    CFG.regras.forEach(function (texto) {
+      var li = document.createElement('li');
+      li.textContent = texto;
+      el.listaRegras.appendChild(li);
+    });
+    mostrarTela('regras');
+  }
+
+  /* ==========================================================
+     Rodadas
+     ========================================================== */
+
+  /** Há etapas finais (bônus e/ou desafio)? Monta a lista na ordem certa. */
+  function montarEtapas() {
+    var etapas = [];
+    if (CFG.bonus) { etapas.push('bonus'); }
+    if (CFG.desafio && estado.musicas.some(function (m) { return m.original; })) {
+      etapas.push('desafio');
+    }
+    return etapas;
   }
 
   /** Prepara a tela da rodada atual e busca a prévia. */
@@ -291,6 +494,7 @@
     var musica = estado.musicas[estado.indice];
     var rodadaId = ++estado.rodadaId;
 
+    painel = paineis.rodada;
     pararAudio();
     audio.removeAttribute('src');
     estado.jaTocou = false;
@@ -307,7 +511,7 @@
     el.btnReplay.hidden = true;
     el.btnReplay.disabled = false;
     el.erro.hidden = true;
-    el.status.textContent = 'Buscando a prévia…';
+    paineis.rodada.status.textContent = 'Buscando a prévia…';
 
     mostrarTela('rodada');
 
@@ -318,20 +522,30 @@
       audio.load();
       estado.pronta = true;
       el.btnPlay.disabled = false;
-      el.status.textContent = 'Pronto para tocar';
+      paineis.rodada.status.textContent = 'Pronto para tocar';
     }).catch(function (erro) {
       if (rodadaId !== estado.rodadaId) { return; }
-      el.status.textContent = 'Prévia indisponível';
+      paineis.rodada.status.textContent = 'Prévia indisponível';
       if (erro && erro.message === 'sem-previa') {
-        mostrarErro('Não encontrei uma prévia dessa música no iTunes. Use "Pular" ou informe o itunesId ou a previewUrl em songs.js.');
+        mostrarErro(el.erro, 'Não encontrei uma prévia dessa música no iTunes. Use "Pular" ou informe o itunesId ou a previewUrl em songs.js.');
       } else {
-        mostrarErro('Não consegui falar com o iTunes. Verifique a conexão e use "Pular" ou recarregue a página.');
+        mostrarErro(el.erro, 'Não consegui falar com o iTunes. Verifique a conexão e use "Pular" ou recarregue a página.');
       }
     });
 
     // Já deixa a próxima música buscada em segundo plano
     var proxima = estado.musicas[estado.indice + 1];
     if (proxima) { resolverMusica(proxima).catch(function () { /* tenta de novo na vez dela */ }); }
+  }
+
+  /** Clique em "Tocar" ou "Tocar novamente". */
+  function tocarRodada() {
+    if (!estado.pronta) { return; }
+    estado.jaTocou = true;
+    // Depois do primeiro play, troca o botão grande por "Tocar novamente"
+    el.btnPlay.hidden = true;
+    el.btnReplay.hidden = false;
+    tocarDoInicio(el.erro);
   }
 
   /** Mostra a resposta da música atual. */
@@ -361,30 +575,165 @@
       el.respostaImagem.src = imagem;
     }
 
+    // Na última música, o botão leva às etapas finais (ou ao fim do jogo)
     var ehUltima = estado.indice + 1 >= total;
-    el.btnProxima.textContent = ehUltima ? 'Finalizar' : 'Próxima música';
+    if (ehUltima) {
+      el.btnProxima.textContent = montarEtapas().length ? 'Continuar' : 'Finalizar';
+    } else {
+      el.btnProxima.textContent = 'Próxima música';
+    }
 
     mostrarTela('resposta');
   }
 
-  /** Vai para a próxima música ou para a tela final. */
+  /** Vai para a próxima música ou, depois da última, para as etapas finais. */
   function proximaMusica() {
     pararAudio();
     if (estado.indice + 1 >= estado.musicas.length) {
-      var n = estado.musicas.length;
       estado.rodadaId++; // invalida buscas pendentes
-      el.fimResumo.textContent = 'Você ouviu ' + n + (n === 1 ? ' música.' : ' músicas.');
-      mostrarTela('fim');
+      estado.etapas = montarEtapas();
+      estado.etapaIndice = 0;
+      if (estado.etapas.length) {
+        mostrarPergunta();
+      } else {
+        mostrarFim();
+      }
     } else {
       estado.indice++;
       iniciarRodada();
     }
   }
 
+  /* ==========================================================
+     Pergunta bônus e desafio final
+     ========================================================== */
+
+  /** Preenche uma lista numerada com itens { titulo, artista }. */
+  function preencherLista(ol, itens) {
+    ol.textContent = '';
+    itens.forEach(function (item) {
+      var li = document.createElement('li');
+      var bloco = document.createElement('span');
+      bloco.className = 'li-texto';
+
+      var titulo = document.createElement('span');
+      titulo.className = 'li-titulo';
+      titulo.textContent = item.titulo;
+      bloco.appendChild(titulo);
+
+      if (item.artista) {
+        var artista = document.createElement('span');
+        artista.className = 'li-artista';
+        artista.textContent = item.artista;
+        bloco.appendChild(artista);
+      }
+
+      li.appendChild(bloco);
+      ol.appendChild(li);
+    });
+    ol.hidden = itens.length === 0;
+  }
+
+  /** Configuração (JOGO.bonus ou JOGO.desafio) da etapa atual. */
+  function etapaAtual() {
+    var nome = estado.etapas[estado.etapaIndice];
+    return { nome: nome, cfg: CFG[nome] };
+  }
+
+  /** Tela da pergunta (bônus ou desafio). */
+  function mostrarPergunta() {
+    var etapa = etapaAtual();
+    var cfg = etapa.cfg;
+    var ehBonus = etapa.nome === 'bonus';
+
+    el.perguntaRotulo.textContent = cfg.rotulo || (ehBonus ? 'Pergunta bônus' : 'Desafio final');
+    el.perguntaTexto.textContent = cfg.pergunta || '';
+
+    // Selo de pontos
+    var pontos = ehBonus ? cfg.pontos : cfg.pontosPorAcerto;
+    if (typeof pontos === 'number') {
+      el.perguntaSelo.textContent = ehBonus ? 'Vale ' + textoPontos(pontos)
+                                            : textoPontos(pontos) + ' por acerto';
+      el.perguntaSelo.hidden = false;
+    } else {
+      el.perguntaSelo.hidden = true;
+    }
+
+    // Desafio: lista as músicas tocadas, para ninguém depender da memória
+    if (!ehBonus && cfg.mostrarMusicasNaPergunta !== false) {
+      preencherLista(el.perguntaLista, estado.musicas
+        .filter(function (m) { return m.original; })
+        .map(function (m) { return { titulo: m.title, artista: m.artist }; }));
+    } else {
+      preencherLista(el.perguntaLista, []);
+    }
+
+    mostrarTela('pergunta');
+  }
+
+  /** Tela da revelação (bônus ou desafio). */
+  function mostrarRevelacao() {
+    var etapa = etapaAtual();
+    var cfg = etapa.cfg;
+    var ehBonus = etapa.nome === 'bonus';
+
+    el.revelacaoRotulo.textContent = cfg.rotulo || (ehBonus ? 'Pergunta bônus' : 'Desafio final');
+    el.revelacaoPergunta.textContent = cfg.pergunta || '';
+
+    // Selo de pontos ganhos
+    var pontos = ehBonus ? cfg.pontos : cfg.pontosPorAcerto;
+    if (typeof pontos === 'number') {
+      el.revelacaoSelo.textContent = '+' + textoPontos(pontos) + (ehBonus ? '' : ' por acerto');
+      el.revelacaoSelo.hidden = false;
+    } else {
+      el.revelacaoSelo.hidden = true;
+    }
+
+    // Resposta em texto (usada no bônus; opcional no desafio)
+    var resposta = cfg.resposta || '';
+    el.revelacaoTexto.textContent = resposta;
+    el.revelacaoTexto.hidden = !resposta;
+
+    // Desafio: só título e artista de cada música original
+    if (!ehBonus) {
+      preencherLista(el.revelacaoLista, estado.musicas
+        .filter(function (m) { return m.original; })
+        .map(function (m) { return { titulo: m.original.title, artista: m.original.artist }; }));
+    } else {
+      preencherLista(el.revelacaoLista, []);
+    }
+
+    var ehUltima = estado.etapaIndice + 1 >= estado.etapas.length;
+    el.btnContinuarExtra.textContent = ehUltima ? 'Finalizar' : 'Continuar';
+
+    mostrarTela('revelacao');
+  }
+
+  /** Depois de uma revelação: próxima etapa ou fim do jogo. */
+  function continuarEtapas() {
+    estado.etapaIndice++;
+    if (estado.etapaIndice < estado.etapas.length) {
+      mostrarPergunta();
+    } else {
+      mostrarFim();
+    }
+  }
+
+  /* ==========================================================
+     Fim do jogo
+     ========================================================== */
+
+  function mostrarFim() {
+    var n = estado.musicas.length;
+    el.fimResumo.textContent = 'Você ouviu ' + n + (n === 1 ? ' música.' : ' músicas.');
+    mostrarTela('fim');
+  }
+
   /** Volta para a tela inicial. */
   function voltarAoInicio() {
     pararAudio();
-    estado.rodadaId++;
+    estado.rodadaId++;  // invalida buscas pendentes da rodada
+    testeToken++;       // invalida buscas pendentes do teste
     mostrarTela('inicio');
   }
 
@@ -392,21 +741,37 @@
      Eventos dos botões
      ========================================================== */
   $('btn-iniciar').addEventListener('click', abrirConfiguracao);
+  $('btn-testar-som').addEventListener('click', abrirTeste);
+
+  // Teste de som
+  el.btnTesteTocar.addEventListener('click', tocarTeste);
+  $('btn-teste-outra').addEventListener('click', sortearMusicaTeste);
+  $('btn-teste-voltar').addEventListener('click', voltarAoInicio);
+
+  // Configuração e regras
   $('btn-config-voltar').addEventListener('click', voltarAoInicio);
-  $('btn-comecar').addEventListener('click', comecarJogo);
+  $('btn-comecar').addEventListener('click', confirmarConfiguracao);
+  $('btn-regras-voltar').addEventListener('click', function () { mostrarTela('config'); });
+  $('btn-regras-comecar').addEventListener('click', iniciarRodada);
 
-  el.btnPlay.addEventListener('click', tocar);
-  el.btnReplay.addEventListener('click', tocar);
-
+  // Rodada e resposta
+  el.btnPlay.addEventListener('click', tocarRodada);
+  el.btnReplay.addEventListener('click', tocarRodada);
   $('btn-revelar').addEventListener('click', revelarResposta);
   $('btn-pular').addEventListener('click', proximaMusica);
   el.btnProxima.addEventListener('click', proximaMusica);
+
+  // Pergunta bônus e desafio final
+  $('btn-revelar-extra').addEventListener('click', mostrarRevelacao);
+  el.btnContinuarExtra.addEventListener('click', continuarEtapas);
+
+  // Fim
   $('btn-jogar-novamente').addEventListener('click', voltarAoInicio);
 
   /* ==========================================================
      Inicialização
      ========================================================== */
-  if (typeof SONGS === 'undefined' || !SONGS.length) {
+  if (!LISTA_MUSICAS.length) {
     // songs.js ausente ou vazio: avisa em vez de quebrar
     $('btn-iniciar').disabled = true;
     document.querySelector('#tela-inicio .subtitulo').textContent =
