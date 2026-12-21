@@ -23,35 +23,7 @@
 <body>
   <main id="app">
 
-    <!-- ============ 1. TELA INICIAL ============ -->
-    <section id="tela-inicio" class="tela tela-centro" aria-labelledby="titulo-jogo">
-      <div class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
-      <h1 id="titulo-jogo" class="titulo" tabindex="-1">Qual é a Música?</h1>
-      <p class="subtitulo">Ouça a prévia e descubra qual música está tocando.</p>
-      <div class="home-acoes">
-        <button id="btn-iniciar" class="btn btn-primario btn-gigante" type="button">Iniciar</button>
-        <button id="btn-testar-som" class="btn btn-fantasma btn-largo" type="button">🔊 Testar o som</button>
-      </div>
-    </section>
-
-    <!-- ============ TELA DE TESTE DE SOM ============ -->
-    <section id="tela-teste" class="tela tela-centro" aria-labelledby="titulo-teste" hidden>
-      <h2 id="titulo-teste" class="titulo-secao" tabindex="-1">Teste de som</h2>
-      <p class="subtitulo">Todos estão ouvindo? Confirmem no chat.</p>
-
-      <div id="disco-teste" class="disco" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
-      <div class="barra-tempo" aria-hidden="true"><span id="barra-teste"></span></div>
-      <p id="status-teste" class="status" aria-live="polite">Escolhendo uma música de teste…</p>
-      <p id="erro-teste" class="erro" role="alert" hidden></p>
-
-      <div class="acoes-linha">
-        <button id="btn-teste-tocar" class="btn btn-primario" type="button" disabled>▶ Tocar</button>
-        <button id="btn-teste-outra" class="btn btn-secundario" type="button">Outra música</button>
-        <button id="btn-teste-voltar" class="btn btn-fantasma" type="button">Voltar</button>
-      </div>
-    </section>
-
-    <!-- ============ 2. TELA DE CONFIGURAÇÃO ============ -->
+    <!-- ============ 1. TELA DE CONFIGURAÇÃO (primeira tela: feita antes da reunião) ============ -->
     <section id="tela-config" class="tela tela-centro" aria-labelledby="titulo-config" hidden>
       <h2 id="titulo-config" class="titulo-secao" tabindex="-1">Configurar jogo</h2>
 
@@ -80,8 +52,36 @@
       </div>
 
       <div class="acoes-linha">
-        <button id="btn-config-voltar" class="btn btn-fantasma" type="button">Voltar</button>
         <button id="btn-comecar" class="btn btn-primario" type="button">Continuar</button>
+      </div>
+    </section>
+
+
+    <!-- ============ 2. TELA INICIAL (a que aparece na reunião) ============ -->
+    <section id="tela-inicio" class="tela tela-centro" aria-labelledby="titulo-jogo">
+      <div class="disco disco-grande" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
+      <h1 id="titulo-jogo" class="titulo" tabindex="-1">Qual é a Música?</h1>
+      <p class="subtitulo">Ouça a prévia e descubra qual música está tocando.</p>
+      <div class="home-acoes">
+        <button id="btn-iniciar" class="btn btn-primario btn-gigante" type="button">Iniciar</button>
+        <button id="btn-testar-som" class="btn btn-fantasma btn-largo" type="button">🔊 Testar o som</button>
+      </div>
+    </section>
+
+    <!-- ============ TELA DE TESTE DE SOM ============ -->
+    <section id="tela-teste" class="tela tela-centro" aria-labelledby="titulo-teste" hidden>
+      <h2 id="titulo-teste" class="titulo-secao" tabindex="-1">Teste de som</h2>
+      <p class="subtitulo">Todos estão ouvindo? Confirmem no chat.</p>
+
+      <div id="disco-teste" class="disco" aria-hidden="true"><span class="disco-rotulo">♪</span></div>
+      <div class="barra-tempo" aria-hidden="true"><span id="barra-teste"></span></div>
+      <p id="status-teste" class="status" aria-live="polite">Escolhendo uma música de teste…</p>
+      <p id="erro-teste" class="erro" role="alert" hidden></p>
+
+      <div class="acoes-linha">
+        <button id="btn-teste-tocar" class="btn btn-primario" type="button" disabled>▶ Tocar</button>
+        <button id="btn-teste-outra" class="btn btn-secundario" type="button">Outra música</button>
+        <button id="btn-teste-voltar" class="btn btn-fantasma" type="button">Voltar</button>
       </div>
     </section>
 

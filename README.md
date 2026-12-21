@@ -18,11 +18,14 @@ O áudio vem das **prévias oficiais do iTunes (Apple)**, com cerca de 30 segund
 ## Fluxo do jogo
 
 ```
-Tela inicial ──> (opcional) Teste de som
-     │
+Configuração  (1ª tela: quantidade de músicas e participantes)
+     │   "Continuar"
      ▼
-Configuração ──> Regras ──> Música 1 ... Música N (pergunta e resposta)
-(participantes)                          └─ marcação de quem acertou
+Tela inicial ──> (opcional) Teste de som      ← a tela que aparece na reunião
+     │   "Iniciar"
+     ▼
+Regras ──> Música 1 ... Música N (pergunta e resposta)
+                          └─ marcação de quem acertou
                                    │
                                    ▼
                   Pergunta bônus ──> Revelação do bônus
@@ -36,6 +39,7 @@ Configuração ──> Regras ──> Música 1 ... Música N (pergunta e respos
 
 Nada avança sozinho: toda troca de tela é por clique do apresentador.
 
+- **Configuração** (primeira tela): escolha a quantidade de músicas e cadastre os participantes **antes de entrar na reunião**. Ao clicar em **Continuar**, aparece a tela inicial "Qual é a Música?", que é a que você mostra aos participantes. Recarregar a página volta para a configuração.
 - **Testar o som** (tela inicial): toca uma música sorteada para todos confirmarem que estão ouvindo. Nunca sorteia uma música do jogo do dia nem o original de alguma delas.
 - **Regras**: lista numerada com os textos de `JOGO.regras`.
 - **Músicas**: tocam **na ordem em que estão em `songs.js`**, sem sorteio. Se você escolher menos músicas do que a lista tem, o jogo usa as primeiras.
@@ -46,7 +50,7 @@ Nada avança sozinho: toda troca de tela é por clique do apresentador.
 
 O apresentador cadastra os participantes e marca quem acertou. Tudo fica **só no navegador** de quem apresenta (`localStorage`): nada é enviado a servidor e não há sincronização entre dispositivos.
 
-**1. Cadastro:** na tela de configuração, digite os nomes e clique em **Adicionar** (ou tecle Enter). Os nomes ficam salvos para os próximos jogos. Sem participantes, o jogo roda sem placar.
+**1. Cadastro:** na tela de configuração (a primeira), digite os nomes e clique em **Adicionar** (ou tecle Enter). Os nomes ficam salvos para os próximos jogos. Sem participantes, o jogo roda sem placar.
 
 **2. Marcação por música** (tela de resposta, "Quem acertou?"): toque no nome de cada pessoa.
 
@@ -225,7 +229,7 @@ O áudio sai do navegador, então é preciso compartilhar o som da aba:
 - **Google Meet:** clique em **Apresentar agora → Uma guia** (Chrome), escolha a aba do jogo e deixe marcada a opção **Compartilhar áudio da guia** (também aparece como "Compartilhar som da aba").
 - **Zoom:** em **Compartilhar tela**, selecione a janela ou aba do jogo e marque **Compartilhar som**.
 
-Use o botão **Testar o som** da tela inicial antes de começar: peça para todos confirmarem no chat que estão ouvindo.
+Para não mostrar a configuração na reunião: configure o jogo, clique em **Continuar** e só então comece a compartilhar a aba. Use o botão **Testar o som** da tela inicial antes de começar e peça para todos confirmarem no chat que estão ouvindo.
 
 ## Segurança
 

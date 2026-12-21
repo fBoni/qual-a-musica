@@ -2,11 +2,12 @@
    app.js — Lógica do jogo "Qual é a Música?"
 
    Fluxo:
-     início ──(opcional)──> teste de som
-     início → configuração → regras → rodadas (pergunta/resposta)
-            → pergunta bônus → revelação do bônus
-            → desafio final  → revelação do desafio
-            → fim (ranking)
+     configuração (1ª tela, feita antes da reunião)
+       → tela inicial ──(opcional)──> teste de som
+       → regras → rodadas (pergunta/resposta)
+       → pergunta bônus → revelação do bônus
+       → desafio final  → revelação do desafio
+       → fim (ranking)
 
    Placar: o apresentador cadastra os participantes e marca quem
    acertou nas telas de resposta/revelação. Tudo fica só no navegador
@@ -995,7 +996,7 @@
      Configuração e regras
      ========================================================== */
 
-  /** Abre a tela de configuração. */
+  /** Abre a tela de configuração (é a primeira tela do jogo). */
   function abrirConfiguracao() {
     var total = LISTA_MUSICAS.length;
     el.inputQuantidade.max = total;
@@ -1006,7 +1007,7 @@
     mostrarTela('config');
   }
 
-  /** Define as músicas da partida e segue para as regras (ou direto ao jogo). */
+  /** Guarda a configuração (quantidade de músicas) e mostra a tela inicial. */
   function confirmarConfiguracao() {
     var total = LISTA_MUSICAS.length;
     var quantidade = parseInt(el.inputQuantidade.value, 10);
@@ -1017,6 +1018,13 @@
     estado.indice = 0;
     atualizarBotoesPlacar();
 
+    mostrarTela('inicio');
+  }
+
+  /** Botão "Iniciar" da tela inicial: abre as regras (ou vai direto à 1ª música). */
+  function iniciarJogo() {
+    if (!estado.musicas.length) { abrirConfiguracao(); return; } // segurança
+    estado.indice = 0;
     if (CFG.regras && CFG.regras.length) {
       abrirRegras();
     } else {
@@ -1299,7 +1307,7 @@
   /* ==========================================================
      Eventos dos botões
      ========================================================== */
-  $('btn-iniciar').addEventListener('click', abrirConfiguracao);
+  $('btn-iniciar').addEventListener('click', iniciarJogo);
   $('btn-testar-som').addEventListener('click', abrirTeste);
 
   // Teste de som
@@ -1308,9 +1316,8 @@
   $('btn-teste-voltar').addEventListener('click', voltarAoInicio);
 
   // Configuração e regras
-  $('btn-config-voltar').addEventListener('click', voltarAoInicio);
   $('btn-comecar').addEventListener('click', confirmarConfiguracao);
-  $('btn-regras-voltar').addEventListener('click', function () { mostrarTela('config'); });
+  $('btn-regras-voltar').addEventListener('click', function () { mostrarTela('inicio'); });
   $('btn-regras-comecar').addEventListener('click', iniciarRodada);
 
   // Participantes e placar
@@ -1358,5 +1365,9 @@
   }
 
   atualizarBotoesPlacar();
-  mostrarTela('inicio');
+  if (LISTA_MUSICAS.length) {
+    abrirConfiguracao();   // primeira tela: configurar o jogo
+  } else {
+    mostrarTela('inicio'); // sem músicas: mostra o aviso da tela inicial
+  }
 })();
